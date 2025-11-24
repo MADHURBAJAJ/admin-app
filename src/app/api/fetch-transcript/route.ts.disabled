@@ -1,0 +1,175 @@
+export const runtime = "nodejs";
+
+import { NextResponse } from "next/server";
+import { supabase } from "@/lib/supabaseClient";
+
+/* ------------------------------------------
+   PROXY CAPTION SCRAPER (works even if API fails)
+------------------------------------------- */
+async function fetchCaptions(videoId: string) {
+  try {
+    const url = `https://vid.puffyan.us/api/v1/captions/${videoId}?fields=*&hl=en`;
+    const res = await fetch(url);
+    const data = await res.json();
+    return data;
+  } catch (err) {
+    console.error("Proxy fetch failed:", err);
+    return null;
+  }
+}
+
+/* ------------------------------------------
+   Extract BEST transcript (English → Hindi → first available)
+------------------------------------------- */
+async function getBestTranscript(videoId: string): Promise<string | null> {
+  const data = await fetchCaptions(videoId);
+  if (!data || !Array.isArray(data)) return null;
+
+  // Try English first
+  const en = data.find((c: any) => c.language?.toLowerCase().includes("english"));
+  if (en?.url) return downloadCaption(en.url);
+
+  // Try Hindi
+  const hi = data.find((c: any) => c.language?.toLowerCase().includes("hindi"));
+  if (hi?.url) return downloadCaption(hi.url);
+
+  // Otherwise first available
+  if (data[0]?.url) return downloadCaption(data[0].url);
+
+  return null;
+}
+
+/* ------------------------------------------
+   Download caption text from caption URL
+------------------------------------------- */
+async function downloadCaption(captionUrl: string): Promise<string | null> {
+  try {
+    const res = await fetch(captionUrl);
+    const text = await res.text();
+
+    // Captions come as XML, convert to plain text
+    const matches = Array.from(text.matchAll(/<text[^>]*>([\s\S]*?)<\/text>/g));
+    const finalText = matches
+      .map((m: any) =>
+        m[1]
+          .replace(/&#39;/g, "'")
+          .replace(/&quot;/g, '"')
+          .replace(/&amp;/g, "&")
+          .replace(/&lt;/g, "<")
+          .replace(/&gt;/g, ">")
+      )
+      .join(" ");
+
+    return finalText || null;
+  } catch (err) {
+    console.error("XML download error:", err);
+    return null;
+  }
+}
+
+/* ------------------------------------------
+   Extract video ID from URL
+------------------------------------------- */
+function extractVideoId(url: string): string | null {
+  try {
+    const u = new URL(url);
+    if (u.hostname === "youtu.be") return u.pathname.slice(1);
+
+    const v = u.searchParams.get("v");
+    if (v) return v;
+
+    // shorts or embed formats
+    const m = url.match(/shorts\/([A-Za-z0-9_-]{11})/) ||
+              url.match(/embed\/([A-Za-z0-9_-]{11})/);
+
+    return m?.[1] || null;
+  } catch {
+    return null;
+  }
+}
+
+/* ------------------------------------------
+   GET → JSON help page
+------------------------------------------- */
+export async function GET() {
+  return NextResponse.json({
+    message: "YouTube Transcript Fetcher Ready",
+    usage: "POST { youtube_url, content_id }",
+  });
+}
+
+/* ------------------------------------------
+   POST → Main Logic
+------------------------------------------- */
+export async function POST(req: Request) {
+  let contentId: string | null = null;
+
+  try {
+    const { youtube_url, content_id } = await req.json();
+    contentId = content_id;
+
+    if (!youtube_url || !content_id) {
+      return NextResponse.json(
+        { success: false, message: "youtube_url and content_id required" },
+        { status: 400 }
+      );
+    }
+
+    const videoId = extractVideoId(youtube_url);
+    if (!videoId) {
+      return NextResponse.json(
+        { success: false, message: "Invalid YouTube URL" },
+        { status: 400 }
+      );
+    }
+
+    // Mark as pending
+    await supabase
+      .from("contents")
+      .update({ transcript_status: "pending" })
+      .eq("id", contentId);
+
+    // Fetch transcript using proxy
+    const transcriptText = await getBestTranscript(videoId);
+
+    if (!transcriptText) {
+      await supabase
+        .from("contents")
+        .update({ transcript_status: "unavailable" })
+        .eq("id", contentId);
+
+      return NextResponse.json(
+        { success: false, message: "No transcript available" },
+        { status: 200 }
+      );
+    }
+
+    // Save
+    await supabase
+      .from("contents")
+      .update({
+        transcript_text: transcriptText,
+        transcript_status: "available",
+      })
+      .eq("id", contentId);
+
+    return NextResponse.json({
+      success: true,
+      message: `Transcript saved (${transcriptText.length} chars)`,
+    });
+  } catch (err: any) {
+    console.error("Transcript error:", err);
+
+    if (contentId) {
+      await supabase
+        .from("contents")
+        .update({ transcript_status: "error" })
+        .eq("id", contentId);
+    }
+
+    return NextResponse.json(
+      { success: false, message: err.message || "Transcript fetch failed" },
+      { status: 500 }
+    );
+  }
+}

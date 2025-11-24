@@ -1,0 +1,103 @@
+"use client";
+
+import { useState } from "react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { toast } from "sonner";
+
+type GroupModalProps = {
+  chapterId: string;
+  existingGroups: { id: string; title: string }[];
+  onClose: () => void;
+  onConfirm: (opts: { createNew: boolean; title?: string; existingId?: string }) => void;
+};
+
+export default function GroupModal({
+  chapterId,
+  existingGroups,
+  onClose,
+  onConfirm,
+}: GroupModalProps) {
+  const [createNew, setCreateNew] = useState(true);
+  const [title, setTitle] = useState("");
+  const [existingId, setExistingId] = useState<string>("");
+
+  const handleSave = () => {
+    if (createNew && !title.trim()) {
+      toast.error("Please enter a group title");
+      return;
+    }
+    if (!createNew && !existingId) {
+      toast.error("Please select an existing group");
+      return;
+    }
+    onConfirm({ createNew, title, existingId });
+  };
+
+  return (
+    <div className="fixed inset-0 bg-black/40 backdrop-blur-sm flex items-center justify-center z-50">
+      <div className="bg-white rounded-xl shadow-lg w-full max-w-md p-6 space-y-4">
+        <h3 className="text-lg font-semibold">📦 Group Selected Resources</h3>
+
+        {/* Mode Selector */}
+        <div className="flex gap-4 items-center">
+          <label className="flex items-center gap-2">
+            <input
+              type="radio"
+              name="groupMode"
+              checked={createNew}
+              onChange={() => setCreateNew(true)}
+              className="accent-indigo-600"
+            />
+            Create new group
+          </label>
+          <label className="flex items-center gap-2">
+            <input
+              type="radio"
+              name="groupMode"
+              checked={!createNew}
+              onChange={() => setCreateNew(false)}
+              className="accent-indigo-600"
+            />
+            Add to existing
+          </label>
+        </div>
+
+        {/* Conditional UI */}
+        {createNew ? (
+          <Input
+            placeholder="Enter group title"
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+          />
+        ) : (
+          <select
+            value={existingId}
+            onChange={(e) => setExistingId(e.target.value)}
+            className="w-full border rounded-lg p-2 text-sm"
+          >
+            <option value="">Select existing group</option>
+            {existingGroups.map((g) => (
+              <option key={g.id} value={g.id}>
+                {g.title}
+              </option>
+            ))}
+          </select>
+        )}
+
+        {/* Actions */}
+        <div className="flex justify-end gap-3 mt-4">
+          <Button variant="outline" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button
+            className="bg-gradient-to-r from-indigo-500 to-purple-500 text-white"
+            onClick={handleSave}
+          >
+            Save
+          </Button>
+        </div>
+      </div>
+    </div>
+  );
+}

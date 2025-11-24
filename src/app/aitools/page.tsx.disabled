@@ -1,0 +1,32 @@
+"use client";
+import { useRouter } from "next/navigation";
+
+export default function AIToolsPage() {
+  const router = useRouter();
+
+  const tools = [
+    { name: "🎥 YouTube Finder", route: "/youtube-finder", desc: "Find teacher videos and generate transcripts" },
+    { name: "🧠 Concept Generator", route: "/concept-generator", desc: "Create concept maps and summaries" },
+    { name: "❓ Question Generator", route: "/question-generator", desc: "Generate practice questions" },
+  ];
+
+  return (
+    <div className="p-6 space-y-4">
+      <h1 className="text-2xl font-bold">🤖 AI Tools</h1>
+      <p className="text-gray-600">Choose a tool to begin:</p>
+
+      <div className="grid md:grid-cols-2 gap-4 mt-4">
+        {tools.map((t) => (
+          <div
+            key={t.name}
+            onClick={() => router.push(t.route)}
+            className="p-4 border rounded-lg hover:bg-blue-50 cursor-pointer transition"
+          >
+            <h3 className="font-semibold text-lg">{t.name}</h3>
+            <p className="text-sm text-gray-500">{t.desc}</p>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}

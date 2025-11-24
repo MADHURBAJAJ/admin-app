@@ -1,0 +1,258 @@
+// src/app/api/fetch-transcript/route.ts
+export const runtime = "nodejs";
+
+import { NextResponse } from "next/server";
+import { YoutubeTranscript } from "youtube-transcript";
+import { supabase } from "@/lib/supabaseClient";
+
+type TranscriptItem = {
+  text: string;
+  offset?: number;
+  duration?: number;
+};
+
+type TranscriptStatus = "pending" | "available" | "unavailable" | "error";
+
+/* ---------- Helpers ---------- */
+
+// Extract YouTube video ID from any common URL format
+function extractVideoId(url: string): string | null {
+  try {
+    if (url.includes("youtube.com") || url.includes("youtu.be")) {
+      const u = new URL(url);
+      if (u.hostname === "youtu.be") {
+        return u.pathname.replace("/", "") || null;
+      }
+      const v = u.searchParams.get("v");
+      if (v) return v;
+
+      // Shorts / embed
+      const m =
+        url.match(/shorts\/([A-Za-z0-9_-]{11})/) ||
+        url.match(/embed\/([A-Za-z0-9_-]{11})/);
+      return m?.[1] || null;
+    }
+
+    const regex = /(?:v=|youtu\.be\/|shorts\/)([A-Za-z0-9_-]{11})/;
+    const match = url.match(regex);
+    return match?.[1] || null;
+  } catch {
+    return null;
+  }
+}
+
+// Minimal HTML entity decoder for timedtext XML
+function decodeHtmlEntities(str: string): string {
+  return str
+    .replace(/&amp;/g, "&")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'");
+}
+
+/* ---------- 1️⃣ Primary: YoutubeTranscript library ---------- */
+async function fetchViaYoutubeTranscript(
+  videoId: string
+): Promise<TranscriptItem[]> {
+  try {
+    const transcript = await YoutubeTranscript.fetchTranscript(videoId);
+    return (transcript || []) as TranscriptItem[];
+  } catch (err) {
+    console.warn("YoutubeTranscript primary failed:", err);
+    return [];
+  }
+}
+
+/* ---------- 2️⃣ Fallback: YouTube timedtext XML ---------- */
+async function fetchViaTimedText(videoId: string): Promise<TranscriptItem[]> {
+  try {
+    const url = `https://video.google.com/timedtext?lang=en&v=${videoId}`;
+    const res = await fetch(url);
+    if (!res.ok) {
+      console.warn("timedtext fetch not ok:", res.status);
+      return [];
+    }
+    const xml = await res.text();
+    if (!xml.includes("<text")) return [];
+
+    const items: TranscriptItem[] = [];
+    const regex = /<text[^>]*>([\s\S]*?)<\/text>/g;
+    let match: RegExpExecArray | null;
+    while ((match = regex.exec(xml))) {
+      const raw = match[1] || "";
+      const cleaned = decodeHtmlEntities(raw).replace(/\s+/g, " ").trim();
+      if (cleaned) items.push({ text: cleaned });
+    }
+    return items;
+  } catch (err) {
+    console.warn("TimedText fallback failed:", err);
+    return [];
+  }
+}
+
+/* ---------- 3️⃣ Fallback: Deepgram Speech-to-Text ---------- */
+async function fetchViaDeepgram(
+  youtube_url: string
+): Promise<string | null> {
+  const DEEPGRAM_API_KEY = process.env.DEEPGRAM_API_KEY;
+  if (!DEEPGRAM_API_KEY) {
+    console.warn("Deepgram API key not set, skipping STT fallback.");
+    return null;
+  }
+
+  try {
+    const dgRes = await fetch("https://api.deepgram.com/v1/listen", {
+      method: "POST",
+      headers: {
+        Authorization: `Token ${DEEPGRAM_API_KEY}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        url: youtube_url,
+        model: "nova-2-general",
+        smart_format: true,
+        language: "en", // will still handle Hinglish reasonably
+      }),
+    });
+
+    if (!dgRes.ok) {
+      console.warn("Deepgram HTTP error:", dgRes.status, await dgRes.text());
+      return null;
+    }
+
+    const data: any = await dgRes.json();
+    const transcript =
+      data?.results?.channels?.[0]?.alternatives?.[0]?.transcript || "";
+
+    return transcript.trim() || null;
+  } catch (err) {
+    console.error("Deepgram STT error:", err);
+    return null;
+  }
+}
+
+/* ---------- GET: simple debug/info ---------- */
+export async function GET() {
+  return NextResponse.json({
+    message: "👋 This endpoint fetches YouTube transcripts.",
+    note: "Use POST with { youtube_url, content_id }",
+  });
+}
+
+/* ---------- POST: main handler ---------- */
+export async function POST(req: Request) {
+  let contentId: string | null = null;
+
+  try {
+    const body = await req.json();
+    const youtube_url: string | undefined = body.youtube_url;
+    contentId = body.content_id;
+
+    if (!youtube_url || !contentId) {
+      return NextResponse.json(
+        {
+          success: false,
+          message: "youtube_url and content_id are required.",
+        },
+        { status: 400 }
+      );
+    }
+
+    const videoId = extractVideoId(youtube_url);
+    if (!videoId) {
+      await supabase
+        .from("contents")
+        .update({ transcript_status: "error" satisfies TranscriptStatus })
+        .eq("id", contentId);
+
+      return NextResponse.json(
+        {
+          success: false,
+          message: "Invalid YouTube URL – could not extract video ID.",
+        },
+        { status: 400 }
+      );
+    }
+
+    // 🟡 Mark as pending
+    await supabase
+      .from("contents")
+      .update({ transcript_status: "pending" satisfies TranscriptStatus })
+      .eq("id", contentId);
+
+    /* ===== Try 1: YoutubeTranscript ===== */
+    let transcriptItems: TranscriptItem[] =
+      await fetchViaYoutubeTranscript(videoId);
+
+    /* ===== Try 2: TimedText XML if still empty ===== */
+    if (!transcriptItems.length) {
+      transcriptItems = await fetchViaTimedText(videoId);
+    }
+
+    /* ===== Try 3: Deepgram STT if still empty ===== */
+    let finalText = "";
+    if (transcriptItems.length) {
+      finalText = transcriptItems.map((t) => t.text).join(" ");
+    } else {
+      const dgText = await fetchViaDeepgram(youtube_url);
+      if (dgText) {
+        finalText = dgText;
+      }
+    }
+
+    if (!finalText) {
+      await supabase
+        .from("contents")
+        .update({ transcript_status: "unavailable" satisfies TranscriptStatus })
+        .eq("id", contentId);
+
+      return NextResponse.json({
+        success: false,
+        message:
+          "No transcript available (captions disabled or could not be fetched).",
+      });
+    }
+
+    // Optional: defensive truncate
+    const MAX_LEN = 50000;
+    const storedText =
+      finalText.length > MAX_LEN ? finalText.slice(0, MAX_LEN) : finalText;
+
+    const { error: updateErr } = await supabase
+      .from("contents")
+      .update({
+        transcript_text: storedText,
+        transcript_status: "available" satisfies TranscriptStatus,
+      })
+      .eq("id", contentId);
+
+    if (updateErr) throw updateErr;
+
+    return NextResponse.json({
+      success: true,
+      message: `✅ Transcript saved (${storedText.length} characters).`,
+    });
+  } catch (err: any) {
+    console.error("Transcript fetch error:", err);
+
+    if (contentId) {
+      try {
+        await supabase
+          .from("contents")
+          .update({ transcript_status: "error" satisfies TranscriptStatus })
+          .eq("id", contentId);
+      } catch (inner) {
+        console.error("Failed to mark transcript_status=error:", inner);
+      }
+    }
+
+    return NextResponse.json(
+      {
+        success: false,
+        message: err?.message || "Transcript fetch failed unexpectedly.",
+      },
+      { status: 500 }
+    );
+  }
+}
