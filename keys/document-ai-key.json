@@ -1,0 +1,13 @@
+{
+  "type": "service_account",
+  "project_id": "edtech-ocr-478713",
+  "private_key_id": "2c16f6ba867d75045e3d5c4408f917bcb7191c6e",
+  "private_key": "-----BEGIN PRIVATE KEY-----\nMIIEvgIBADANBgkqhkiG9w0BAQEFAASCBKgwggSkAgEAAoIBAQDvXqpkqcanSMJb\nPKyIvvhDQYVuwG0hz756Yb/+pDRZFTy8tSSIbjxKqjyhMi69y1gYXL7u9Eq+38GV\n7Bi51soCVi3iRIaukXNendvp4StOtjRFWWus7U9xZT58V5Q6ckDnQKmT9DHGzH6w\niNzhfZ2zGEMZeZMkBMbNKzCuYhPa1o2IKZuHHR6nClbyiw3ClOiDXLOoQNJGMe5a\nGJeo39uSWCf4c1IfEQ7r8aZjO1a/yQHQ1+9p/AdkZ1j4fjLIa4T/YGO6QeCi1N1o\nhU5jOcuay3Uhk02XpfVgppOkpIYQw1MOfjO7AyXgCRyfiqDHD52/agxk56S0ujBg\nCKmA+E3FAgMBAAECggEAGWvETMx6/GkNuwLGj/83/myG7ywgaubVI8odyb1Gke9f\nc+sI5jRO0t8hcT0TGbTutiejX10yUvMQbAuW1KWq7nSYit8cLo3j4riBEmWHY+SV\nyIeml8bcGP7Xk/z5EPvxSJ3lZIEaiDJPghAG5SuiA9MfzSTMK5cWRdPAZ8Sityq9\naOIHjhvaLGK1KOgbcPEzV4UE/0T0i9c7RmlbQgCvMeWKzRBgEOWoTpQzYjggiE4i\nKqtsjrK0CzaqYnUHNAmbq0hmI9uPxNNYVoKM6MlCg46gJWFlZTiyyTgGqemRLR3y\nm82oj00GNG+arJfsiKEY2XN+LxfJ6EtxtzPzfONOAQKBgQD3oEWF3ma81Amlb4I5\nRcQlr1etf5ZfdtTBOmPzRwaHm4bhiQi8unOrCK3P5PouwCBmK8z8jEWrC9FPez0o\nxInUEINrIU/StYUPd2DzGAy3cSwnIhIaUA+rPptBeMFU0nWU26dXjbb/sOUIQ9KO\nQj/GQgNCzflh6ZXzuLu93Ei3OQKBgQD3dushbI88cgOUP3T0hcQ+rqLfKONkqBbh\n4b3/LsxWOST25B4u8jvyvSP8gooHnW1fSxcKn1uhRyAhSE9lfRV9jZwu4K4+K5Qs\n6ttBkiiLKGdCq0qpU21jXkM7vKbBxRqNlRwkrMw9q7DD33LhpwhIrvh0v+gLeI3M\nvXSLr54e7QKBgQCD1S0OT1BtGYolLI+tBCqgUZChSvr4yiAM25RY8ahVTATsT/N5\n3t4z4YP/2Y0klJ7rJkiU7+0rWjhOU3NFIBWs9DmzMGH58S/tAwZ3hYdHppX2I5p1\nrcgZyFQJ8EslaIK3BJY787PIvxnAY7NWj4i6eWyZBWXOrfhqcCBrvTptaQKBgGuK\n+Zo39HOfVODbRvdxHpzjBhMXUOMQjYkysoAwlUqvYNoOvvNGADl4ayg0jsnKZ5qv\nJl9Oa+LF5zevlhmT53/9x68zo2WPSMDQe+KeIxJ+x4lYqYS2peY2M9/FF29EOkrn\nTyi9E7GFaLdm5yUbkuULbRxHvg8mH/GnL/v4oS3tAoGBAI17Q2kG6S3AdV72yxkL\nLFVD6Pmol1HUSwb/h43ERnSoYvLvOPhD1Ab/mFhj/klj1IamANMwzjdZKUz/5mX+\nsRECJGRj3xXCamfHm/qmJ+429dob6aPCgpeobzW+ufbmTWkN2Q09VJyzRH30opWV\nRvDyTI1Csxqsogd7y6/FQHXV\n-----END PRIVATE KEY-----\n",
+  "client_email": "ocr-processor-sa@edtech-ocr-478713.iam.gserviceaccount.com",
+  "client_id": "116688801471302427495",
+  "auth_uri": "https://accounts.google.com/o/oauth2/auth",
+  "token_uri": "https://oauth2.googleapis.com/token",
+  "auth_provider_x509_cert_url": "https://www.googleapis.com/oauth2/v1/certs",
+  "client_x509_cert_url": "https://www.googleapis.com/robot/v1/metadata/x509/ocr-processor-sa%40edtech-ocr-478713.iam.gserviceaccount.com",
+  "universe_domain": "googleapis.com"
+}
