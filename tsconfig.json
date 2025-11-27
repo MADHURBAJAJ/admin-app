@@ -1,11 +1,7 @@
 {
   "compilerOptions": {
     "target": "ES2017",
-    "lib": [
-      "dom",
-      "dom.iterable",
-      "esnext"
-    ],
+    "lib": ["dom", "dom.iterable", "esnext"],
     "allowJs": true,
     "skipLibCheck": true,
     "strict": true,
@@ -15,29 +11,15 @@
     "moduleResolution": "node",
     "resolveJsonModule": true,
     "isolatedModules": true,
-    // React / Next.js
     "jsx": "react-jsx",
-    "types": [
-      "react",
-      "react-dom"
-    ],
+    "types": ["react", "react-dom"],
     "jsxImportSource": "react",
-    // ⬅️ ADD TYPE ROOTS (fixes pdfjs-dist declaration error)
-    "typeRoots": [
-      "./types",
-      "./node_modules/@types"
-    ],
+    "typeRoots": ["./types", "./node_modules/@types"],
     "incremental": true,
-    "plugins": [
-      {
-        "name": "next"
-      }
-    ],
+    "plugins": [{ "name": "next" }],
     "baseUrl": ".",
     "paths": {
-      "@/*": [
-        "src/*"
-      ]
+      "@/*": ["src/*"]
     }
   },
   "include": [
@@ -47,8 +29,7 @@
     ".next/types/**/*.ts",
     "types/**/*.d.ts",
     ".next/dev/types/**/*.ts"
-, "src/components/content/SendToAIModal.tsx.disabled"  ],
-  "exclude": [
-    "node_modules"
-  ]
+, "src/components/tree/services/useTreeState.ts.d", "src/components/tree/condensed/CondensedTree.tsx.disabled", "src/components/tree/components/JsonUploadModal1.tsx.disabled", "src/components/tree/components/JsonUploadModal.tsx.disabled", "src/app/tree/TreeEditor.tsx.disabled"  ],
+  "exclude": ["node_modules"]
 }
+

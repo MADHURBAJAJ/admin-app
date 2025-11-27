@@ -279,7 +279,8 @@ export default function UploadResourceForm({
       const { data: inserted, error: insertErr } = await supabase
         .from("contents")
         .insert(inserts)
-        .select("id, file_url, file_path, youtube_url, content_type");
+        .select("*")
+
 
       if (insertErr) throw insertErr;
 
@@ -291,7 +292,7 @@ export default function UploadResourceForm({
         try {
           for (const item of inserted) {
             if (!item.youtube_url) continue;
-            fetch("/api/fetch-transcript", {
+            await fetch("/api/fetch-transcript", {
               method: "POST",
               headers: { "Content-Type": "application/json" },
               body: JSON.stringify({
@@ -312,6 +313,9 @@ export default function UploadResourceForm({
       /* ---------------------------------------------------------
    AUTO-PARSE PDF (client → /api/parse-pdf)
 --------------------------------------------------------- */
+/* ---------------------------------------------------------
+   AUTO-PARSE PDF (client → /api/parse-pdf)
+--------------------------------------------------------- */
 if (deliveryMethod === "pdf" && inserted) {
   console.log("🟦 Raw inserted rows from Supabase:", inserted);
 
@@ -319,16 +323,11 @@ if (deliveryMethod === "pdf" && inserted) {
     for (const item of inserted) {
       console.log("➡️ Checking inserted item:", item);
 
-      // Validate
       if (!item.file_url) {
         console.warn("❌ No file_url found for inserted PDF:", item);
         continue;
       }
 
-      // Log clean URL
-      console.log("📤 Triggering PDF parse for URL:", item.file_url);
-
-      // Only parse PDF files
       const isPdf =
         item.file_url.toLowerCase().includes(".pdf") ||
         item.file_url.toLowerCase().includes("application/pdf");
@@ -340,24 +339,56 @@ if (deliveryMethod === "pdf" && inserted) {
         continue;
       }
 
-      // Make API call
-      const res = await fetch("/api/parse-pdf", {
+      // 1) Parse PDF via Document AI (existing behaviour)
+      const parseRes = await fetch("/api/parse-pdf", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           content_id: item.id,
           file_url: item.file_url,
           chapter_id: chapterId,
-          
         }),
       });
 
-      console.log("📡 parse-pdf response:", res.status);
+      console.log("📡 parse-pdf response:", parseRes.status);
 
-      if (!res.ok) {
+      if (!parseRes.ok) {
         console.error("❌ PDF parse failed for:", item.id);
-      } else {
-        console.log("✅ PDF parse triggered successfully for:", item.id);
+        continue; // don't try tree if parse failed
+      }
+
+      // 2) IF this is ICAI Study Module → auto-generate chapter tree
+      if (resourceType === "icai_module") {
+        try {
+          console.log(
+            "🌳 Triggering ICAI chapter tree generation for",
+            item.id
+          );
+
+          const treeRes = await fetch("/api/icai/chapter-tree", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+             chapter_id: chapterId,
+             content_id: item.id,
+           }),
+
+          });
+
+          console.log("📡 icai/chapter-tree response:", treeRes.status);
+
+          if (!treeRes.ok) {
+            const errJson = await treeRes.json().catch(() => ({}));
+            console.error(
+              "❌ ICAI chapter tree generation failed:",
+              errJson
+            );
+          } else {
+            console.log("✅ ICAI chapter tree generated for", item.id);
+          }
+        } catch (err) {
+          console.error("🔥 Failed to call /api/icai/chapter-tree:", err);
+        }
       }
     }
   } catch (err) {

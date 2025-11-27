@@ -49,6 +49,12 @@ type ContentRow = {
   sequence_number: number | null;
   tags: string[] | null;
   is_primary: boolean | null;
+  chunk_count?: number | null;
+
+  extracted_file_path?: string | null;
+  extracted_file_url?: string | null;
+
+
 };
 
 import type { HierarchyObject } from "@/types/hierarchy";
@@ -61,8 +67,8 @@ type ResourceListV2Props = {
   onAISendAction: (
     purpose: string,
     prompt: string,
-    selectedResources: any[]
-  ) => Promise<any>;
+    selectedResources: any[],
+) => Promise<any>;
 };
 
 
@@ -149,7 +155,7 @@ export default function ResourceListV2({
     try {
       const { data, error } = await supabase
         .from("contents")
-        .select("*, extracted_text")
+        .select("*, extracted_text, chunk_count")
         .eq("chapter_id", chapterId)
         .order("resource_group_title", { ascending: true })
         .order("content_type", { ascending: true })
@@ -413,6 +419,41 @@ export default function ResourceListV2({
       toast.error("Failed to delete selected resources.");
     }
   };
+  async function handleSaveSelectedToFile() {
+  if (selectedItems.length === 0) {
+    return toast.error("Select at least one resource!");
+  }
+
+  toast.info("Saving selected resources to files…");
+
+  for (const r of selectedItems) {
+    if (!r.extracted_text && !r.transcript_text) {
+      toast.warning(`${r.title || "Untitled"} has no text.`);
+      continue;
+    }
+
+    try {
+      const res = await fetch("/api/content/save-to-file", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ content_id: r.id }),
+      });
+
+      if (!res.ok) {
+        const err = await res.json();
+        console.error("Save file failed:", err);
+        toast.error(`Failed for ${r.title}`);
+      }
+    } catch (err) {
+      console.error(err);
+      toast.error(`Error saving ${r.title}`);
+    }
+  }
+
+  toast.success("Saved all valid resources to files!");
+  await fetchContents();
+}
+
   async function handleReindexSelected() {
   try {
     if (selectedIds.length === 0) {
@@ -449,6 +490,23 @@ export default function ResourceListV2({
     toast.error("Error reindexing content");
   }
 }
+async function handleReindexSingle(id: string) {
+  toast.info("Reindexing…");
+
+  const res = await fetch("/api/reindex-content", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ contentIds: [id] }),
+  });
+
+  const data = await res.json();
+  if (!res.ok) return toast.error(data.error || "Failed");
+
+  toast.success("Indexed!");
+  await fetchContents();
+  await refreshAction?.();
+}
+
 
 
 
@@ -596,6 +654,47 @@ export default function ResourceListV2({
 >
   🔄 Reindex Selected ({selectedIds.length})
 </Button>
+<Button
+  size="sm"
+  className="bg-green-600 text-white"
+  disabled={selectedItems.length === 0}
+  onClick={() => {
+    // sort by sequence_number descending for bottom-to-top
+    const sortedItems = [...selectedItems]
+      .filter(r => r.content_type === "youtube" && r.transcript_text)
+      .sort((a, b) => (b.sequence_number || 0) - (a.sequence_number || 0));
+
+    const mergedTranscripts = sortedItems
+      .map(r => `=== ${r.title || "Untitled"} ===\n${r.transcript_text}\n`)
+      .join("\n\n");
+
+    if (!mergedTranscripts) {
+      toast("No transcripts available in selected videos.");
+      return;
+    }
+
+    const blob = new Blob([mergedTranscripts], { type: "text/plain" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `youtube_transcripts.txt`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }}
+>
+  📝 Download Transcripts
+</Button>
+<Button
+  size="sm"
+  className="bg-purple-600 text-white"
+  disabled={selectedItems.length === 0}
+  onClick={handleSaveSelectedToFile}
+>
+  📦 Save Selected to File
+</Button>
+
+
+
 
         </div>
       </div>
@@ -637,6 +736,10 @@ export default function ResourceListV2({
                   {group.title}{" "}
                   <span className="text-xs text-gray-500">({rows.length})</span>
                 </span>
+                <span className="text-xs text-gray-400 ml-2">
+  Indexed {rows.filter(r => r.chunk_count && r.chunk_count > 0).length}/{rows.length}
+</span>
+
               </div>
 
               <div className="flex items-center gap-2">
@@ -780,6 +883,9 @@ export default function ResourceListV2({
                                 {/* middle: content */}
                                 <div className="flex-1 min-w-0">
                                   {/* row 1: title line */}
+                                  {/* 🔵 Index Status Badge */}
+
+
                                   <div className="flex items-center gap-2">
                                     {!editing ? (
                                       <p
@@ -843,6 +949,32 @@ export default function ResourceListV2({
       : row.transcript_status === "error"
       ? "Error fetching"
       : "No Transcript"}
+  </span>
+)}
+{/* Indexing Status Badge */}
+{typeof row.chunk_count === "number" && (
+  <span
+    className={`
+      ml-2 text-xs font-medium px-2 py-1 rounded-md
+      ${
+        row.chunk_count > 0
+          ? "bg-green-500/20 text-green-600"
+          : "bg-red-500/20 text-red-500"
+      }
+    `}
+  >
+    {row.chunk_count > 0
+      ? `Indexed ✓ (${row.chunk_count})`
+      : "Not Indexed"}
+  </span>
+)}
+
+{/* When selected for reindexing — temporary loading UI */}
+{selectedIds.includes(row.id) && (
+  <span
+    className="ml-2 text-xs font-medium px-2 py-1 rounded-md bg-blue-500/20 text-blue-600 animate-pulse"
+  >
+    Reindexing…
   </span>
 )}
 
@@ -1036,6 +1168,16 @@ export default function ResourceListV2({
                                     </>
                                   )}
 
+{/* 🔄 Reindex single */}
+<Button
+  variant="outline"
+  size="sm"
+  onClick={() => handleReindexSingle(row.id)}
+  title="Reindex this item"
+>
+  🔄
+</Button>
+
                                   {/* Delete */}
                                   <Button
                                     variant="outline"
@@ -1064,41 +1206,21 @@ export default function ResourceListV2({
 <SendToAIModal
   open={showModal}
   onCloseAction={() => setShowModal(false)}
-  selectedResources={selectedItems.map((r) => {
-    console.log("📝 [ResourceListV2] Mapping resource:", r);
-    return {
-      id: r.id,
-      title: r.title,
-      content_type: r.content_type,
-      transcript: r.transcript_text,
-      extracted_text: r.extracted_text,
-      content: r.description,
-      teacher_name: r.teacher_name,
-      tags: r.tags || [],
-    };
-  })}
+  selectedResources={selectedItems.map((r) => ({
+    id: r.id,
+    title: r.title,
+    content_type: r.content_type,
+    file_path: r.extracted_file_path ?? null,  // only this matters now
+  }))}
   hierarchyContext={hierarchy}
   onAISendAction={(purpose, prompt, selectedResources) => {
-    console.log("📨 [ResourceListV2] Modal sending:", { purpose, prompt, selectedResources });
-    return onAISendAction(
-      purpose,
-      prompt,
-      selectedItems.map((r) => ({
-        id: r.id,
-        title: r.title,
-        content_type: r.content_type,
-        transcript: r.transcript_text,
-        extracted_text: r.extracted_text,
-        teacher_name: r.teacher_name,
-        content: r.description,
-      }))
-    );
-  }}
+  return onAISendAction(
+    purpose,
+    prompt,
+    selectedResources
+  );
+}}
 />
-
-
-
-
     </div>
   );
 }

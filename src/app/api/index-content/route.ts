@@ -1,96 +1,114 @@
-// /src/app/api/reindex-content/route.ts
-
+// /src/app/api/index-content/route.ts
 import { NextRequest, NextResponse } from "next/server";
 import { supabase } from "@/lib/supabaseClient";
+import { openai } from "@/lib/openai";
+import { chunkText } from "@/lib/chunkText";
 
-export const maxDuration = 300; // long running allowed
+export const maxDuration = 300; // allow long running ops
 
 export async function POST(req: NextRequest) {
   try {
-    const { contentIds } = await req.json();
+    const body = await req.json();
 
-    console.log("📥 Reindex request:", contentIds);
+    const {
+      chapterId,
+      contentId,
+      sourceType,
+      sourceName,
+      text,
+    }: {
+      chapterId: string;
+      contentId?: string;
+      sourceType: string;
+      sourceName?: string;
+      text: string;
+    } = body;
 
-    if (!Array.isArray(contentIds) || contentIds.length === 0) {
+    if (!chapterId || !sourceType || !text) {
       return NextResponse.json(
-        { error: "contentIds[] is required" },
+        { error: "chapterId, sourceType & text are required" },
         { status: 400 }
       );
     }
 
-    // 1️⃣ Fetch all content rows
-    const { data: contents, error: fetchErr } = await supabase
-      .from("contents")
-      .select("id, chapter_id, extracted_text, transcript_text, file_url")
-      .in("id", contentIds);
+    // ---------------------------
+    // 1) CHUNK THE TEXT
+    // ---------------------------
+    const chunks = chunkText(text, {
+      maxChars: 1200,
+      overlapRatio: 0.10,
+    });
 
-    if (fetchErr) {
-      console.error("❌ Fetch error:", fetchErr);
+    if (!chunks.length) {
       return NextResponse.json(
-        { error: "Failed to fetch content objects", details: fetchErr.message },
-        { status: 500 }
+        { error: "Text produced zero chunks" },
+        { status: 400 }
       );
     }
 
-    if (!contents || contents.length === 0) {
-      return NextResponse.json(
-        { error: "No content found for these IDs" },
-        { status: 404 }
-      );
+    // ---------------------------
+    // 2) CLEAR EXISTING CHUNKS (when reindexing)
+    // ---------------------------
+    if (contentId) {
+      await supabase.from("content_chunks").delete().eq("content_id", contentId);
     }
 
-    console.log("📄 Loaded contents:", contents.length);
+    const BATCH_SIZE = 40;
+    let totalInserted = 0;
 
-    let indexed = 0;
-    let skipped = 0;
+    // ---------------------------
+    // 3) INSERT CHUNKS + EMBEDDINGS
+    // ---------------------------
+    for (let i = 0; i < chunks.length; i += BATCH_SIZE) {
+      const batch = chunks.slice(i, i + BATCH_SIZE);
 
-    // 2️⃣ Loop and process each content row
-    for (const c of contents) {
-      const text =
-        c.extracted_text ||
-        c.transcript_text ||
-        null;
-
-      if (!text) {
-        console.warn("⚠️ Skipping content with no text:", c.id);
-        skipped++;
-        continue;
-      }
-
-      console.log(`📤 Reindexing content ${c.id}…`);
-
-      // 3️⃣ Call index-content internally
-      const res = await fetch(`${process.env.NEXT_PUBLIC_BASE_URL}/api/index-content`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          chapterId: c.chapter_id,
-          contentId: c.id,
-          sourceType: "content",
-          sourceName: `content-${c.id}`,
-          text,
-        }),
+      const embeddingRes = await openai.embeddings.create({
+        model: "text-embedding-3-small",
+        input: batch.map((c) => c.text),
       });
 
-      if (!res.ok) {
-        console.error(
-          `❌ index-content failed for ${c.id}:`,
-          await res.text()
-        );
-        skipped++;
-        continue;
+      const rows = batch.map((chunk, idx) => ({
+        chapter_id: chapterId,
+        content_id: contentId ?? null,
+        source_type: sourceType,
+        source_name: sourceName ?? null,
+        chunk_index: i + idx,
+        content_text: chunk.text,
+        embedding: embeddingRes.data[idx].embedding,
+      }));
+
+      const { error } = await supabase.from("content_chunks").insert(rows);
+
+      if (error) {
+        console.error("❌ Supabase chunk insert error:", error);
+        throw new Error(error.message);
       }
 
-      indexed++;
+      totalInserted += rows.length;
     }
 
-    console.log("✅ Reindex complete:", { indexed, skipped });
+    // ---------------------------
+    // 4) UPDATE chunk_count IN DB
+    // ---------------------------
+    if (contentId) {
+      await supabase
+        .from("contents")
+        .update({
+          chunk_count: chunks.length,
+        })
+        .eq("id", contentId);
+    }
 
-    return NextResponse.json({ indexed, skipped });
+    return NextResponse.json({
+      success: true,
+      message: "Content indexed successfully",
+      chunks: chunks.length,
+      inserted: totalInserted,
+    });
   } catch (err: any) {
-    console.error("🔥 Fatal error in reindex-content:", err);
+    console.error("🔥 index-content error:", err);
     return NextResponse.json(
-      { error: err.message || "Unexpected server error" },
+      { error: "Internal server error", details: err.message },
       { status: 500 }
     );
   }

@@ -1,30 +1,14 @@
 "use client";
 
 import { useState } from "react";
-import { ChevronRight, ChevronDown, FolderTree } from "lucide-react";
+import { ChevronRight, ChevronDown, FolderTree, Lightbulb } from "lucide-react";
 
 export default function InteractiveTreeViewer({ tree }: { tree: any }) {
-  console.log("🌳 Viewer received:", tree);
-
-  if (!tree) {
+  if (!tree)
     return <div className="text-gray-400 text-sm">No Tree Available</div>;
-  }
 
-  // 🔥 AUTO-MAP whatever structure AI saved
-  const chapterName =
-    tree.chapter ||
-    tree.chapter_title ||
-    "Chapter";
-
-  const topics =
-    tree.topics ||
-    tree.tree ||     // your stored structure
-    tree.children ||
-    null;
-
-  if (!topics) {
-    return <div className="text-gray-400 text-sm">No Tree Available</div>;
-  }
+  const chapterName = tree.chapter || tree.title || "Chapter";
+  const children = tree.children || [];
 
   return (
     <div className="space-y-2">
@@ -34,25 +18,21 @@ export default function InteractiveTreeViewer({ tree }: { tree: any }) {
       </h2>
 
       <div className="ml-2">
-        {topics.map((topic: any, index: number) => (
-          <TreeNode key={index} node={topic} level={0} />
+        {children.map((node: any, idx: number) => (
+          <TreeNode key={idx} node={node} level={0} idx={idx} />
         ))}
       </div>
     </div>
   );
 }
 
-function TreeNode({ node, level }: { node: any; level: number }) {
+function TreeNode({ node, idx, level }: { node: any; idx: number; level: number }) {
   const [open, setOpen] = useState(true);
 
-  const hasChildren =
-    (node.children && node.children.length > 0) ||
-    (node.subtopics && node.subtopics.length > 0);
-
-  const children = node.children || node.subtopics || [];
+  const hasChildren = Array.isArray(node.children) && node.children.length > 0;
 
   return (
-    <div className={`ml-${level === 0 ? "0" : "4"} my-1`}>
+    <div className={`${level > 0 ? "ml-4" : ""} my-1`}>
       <div
         className="flex items-center gap-2 cursor-pointer select-none"
         onClick={() => hasChildren && setOpen(!open)}
@@ -68,15 +48,51 @@ function TreeNode({ node, level }: { node: any; level: number }) {
         )}
 
         <span className="text-sm text-white">
-          {(node.id ? `${node.id}. ` : "")}
-          {node.title || node.name}
+          <span className="text-blue-300">{idx + 1}. </span>
+          {node.title}
+        </span>
+
+        <span
+          className={`ml-2 text-[10px] px-2 rounded-full ${
+            node.type === "concept"
+              ? "bg-green-700 text-green-200"
+              : node.type === "subtopic"
+              ? "bg-purple-700 text-purple-200"
+              : "bg-blue-700 text-blue-200"
+          }`}
+        >
+          {node.type}
         </span>
       </div>
 
+      {node.type === "concept" && (
+        <div className="ml-7 mt-1 text-gray-300 text-xs space-y-1 border-l border-white/10 pl-3">
+          <div>
+            <b>Summary:</b> {node.short_summary || "No summary yet"}
+          </div>
+
+          {node.icai_refs?.length > 0 && (
+            <div>
+              <b>ICAI Refs:</b>
+              <ul className="list-disc ml-4">
+                {node.icai_refs.map((ref: string, idx: number) => (
+                  <li key={idx}>{ref}</li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          <button className="mt-1 text-blue-400 hover:text-blue-200 flex items-center gap-1">
+            <Lightbulb className="w-3 h-3" />
+            View Concept Teaching Plan
+          </button>
+        </div>
+      )}
+
       {hasChildren && open && (
         <div className="ml-5 border-l border-white/10 pl-3 mt-1">
-          {children.map((child: any, idx: number) => (
-            <TreeNode key={idx} node={child} level={level + 1} />
+          {node.children.map((child: any, childIdx: number) => (
+            <TreeNode key={childIdx} node={child} idx={childIdx} level={level + 1} />
           ))}
         </div>
       )}

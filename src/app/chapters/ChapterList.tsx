@@ -52,6 +52,8 @@ export default function ChapterList({
   const [editSummary, setEditSummary] = useState("");
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const router = useRouter();
+  const [treeExists, setTreeExists] = useState<Record<string, boolean>>({});
+
 
   useEffect(() => setItems(sorted), [sorted]);
 
@@ -66,6 +68,34 @@ export default function ChapterList({
     next.splice(toIndex, 0, moved);
     return next;
   };
+
+  useEffect(() => {
+  const loadTreeStatus = async () => {
+    if (!items.length) return;
+
+    const chapterIds = items.map(c => c.id);
+
+    const { data, error } = await supabase
+      .from("chapter_tree")
+      .select("chapter_id")
+      .in("chapter_id", chapterIds);
+
+    if (error) {
+      console.error("Error loading tree status:", error);
+      return;
+    }
+
+    // Build a map: chapter_id → true if exists
+    const map: Record<string, boolean> = {};
+    data.forEach(row => {
+      map[row.chapter_id] = true;
+    });
+
+    setTreeExists(map);
+  };
+
+  loadTreeStatus();
+}, [items]);
 
   const isDescendant = (sourceId: string, targetId: string): boolean => {
     const stack = [sourceId];
@@ -305,6 +335,16 @@ export default function ChapterList({
 
   };
 
+  /* ----------------- Create Tree ----------------- */
+const handleCreateTree = (chapterId: string) => {
+  router.push(`/tree?chapter_id=${chapterId}&subject_id=${subjectId}`);
+};
+
+/* ----------------- Manage Existing Tree ----------------- */
+const handleManageTree = (chapterId: string) => {
+  router.push(`/tree?chapter_id=${chapterId}&subject_id=${subjectId}`);
+};
+
   /* ----------------- Recursive Renderer ----------------- */
   const renderChapters = (
     parentId: string | null,
@@ -461,6 +501,27 @@ export default function ChapterList({
                       <Sparkles size={14} className="animate-pulse" />
                       Manage Content
                     </button>
+                    
+                    {/* Create or Manage Tree */}
+{treeExists[c.id] ? (
+  <button
+    onClick={() => handleManageTree(c.id)}
+    className="flex items-center gap-1 bg-gradient-to-r from-green-600 to-lime-600 text-white text-xs font-semibold px-3 py-1.5 rounded-full shadow-sm hover:shadow-md hover:scale-[1.03] active:scale-[0.98] transition-all duration-200"
+  >
+    <Sparkles size={14} className="animate-pulse" />
+    Manage Tree
+  </button>
+) : (
+  <button
+    onClick={() => handleCreateTree(c.id)}
+    className="flex items-center gap-1 bg-gradient-to-r from-emerald-500 to-teal-600 text-white text-xs font-semibold px-3 py-1.5 rounded-full shadow-sm hover:shadow-md hover:scale-[1.03] active:scale-[0.98] transition-all duration-200"
+  >
+    <Sparkles size={14} className="animate-pulse" />
+    Create Tree
+  </button>
+)}
+
+
                   </>
                 )}
               </div>

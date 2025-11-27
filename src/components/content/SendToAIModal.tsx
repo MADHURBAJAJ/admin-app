@@ -34,16 +34,19 @@ type PromptTemplate = {
 type SendToAIModalProps = {
   open: boolean;
   onCloseAction: () => void;
-  selectedResources: any[];
+  selectedResources: {
+    id: string;
+    title: string | null;
+    content_type: string | null;
+    file_path: string | null;
+  }[];
   hierarchyContext: any;
   onAISendAction: (
     purpose: string,
-    builtPrompt: string,
+    prompt: string,
     selectedResources: any[]
   ) => Promise<string>;
 };
-
-
 
 export default function SendToAIModal({
   open,
@@ -52,7 +55,7 @@ export default function SendToAIModal({
   hierarchyContext,
   onAISendAction,
 }: SendToAIModalProps) {
-  const [purpose, setPurpose] = useState<string>("");
+  const [purpose, setPurpose] = useState("");
   const [promptTemplates, setPromptTemplates] = useState<PromptTemplate[]>([]);
   const [editablePrompt, setEditablePrompt] = useState("");
   const [customPrompt, setCustomPrompt] = useState("");
@@ -60,18 +63,45 @@ export default function SendToAIModal({
   const [step, setStep] = useState<1 | 2>(1);
   const [result, setResult] = useState<string | null>(null);
 
-  /* ---------- LISTEN TO "openSendToAI" FROM AIOutputs ---------- */
+  /* ===========================
+      LOAD PROMPT TEMPLATES
+     ===========================*/
+  useEffect(() => {
+    if (open) fetchPromptTemplates();
+  }, [open]);
+
+  const fetchPromptTemplates = async () => {
+    console.log("📥 [Modal] Fetching prompt templates…");
+
+    const { data, error } = await supabase
+      .from("ai_prompt_templates")
+      .select("*")
+      .eq("is_active", true)
+      .order("title");
+
+    if (error) {
+      console.error("❌ Template Fetch Error:", error);
+      return;
+    }
+
+    console.log("📦 Templates Loaded:", data.length);
+
+    setPromptTemplates(data);
+  };
+
+  /* ===========================
+      LISTEN TO “openSendToAI”
+     ===========================*/
   useEffect(() => {
     const handler = (e: Event) => {
       const ce = e as CustomEvent;
-      const detail = ce.detail || {};
-      if (!detail) return;
+      const targetPurpose = ce.detail?.purpose;
 
-      const targetPurpose = detail.purpose as string | undefined;
-      if (!targetPurpose) return;
+      console.log("🎯 [Modal] openSendToAI received:", ce.detail);
 
-      console.log("🎯 [SendToAIModal] openSendToAI received:", detail);
-      setPurpose(targetPurpose);
+      if (targetPurpose) setPurpose(targetPurpose);
+
+      // Reset state
       setStep(1);
       setResult(null);
       setLoading(false);
@@ -80,111 +110,71 @@ export default function SendToAIModal({
     };
 
     window.addEventListener("openSendToAI", handler as EventListener);
-    return () => {
+    return () =>
       window.removeEventListener("openSendToAI", handler as EventListener);
-    };
   }, []);
 
-  /* ---------- FETCH PROMPTS FROM SUPABASE ---------- */
-  useEffect(() => {
-    if (open) {
-      fetchPromptTemplates();
-    }
-  }, [open]);
-
-  const fetchPromptTemplates = async () => {
-    const { data, error } = await supabase
-      .from("ai_prompt_templates")
-      .select("*")
-      .eq("is_active", true)
-      .not("purpose_key", "in", "(mind_map,concept_tree,interactive_concept_tree)")
-      .order("title");
-
-    if (error) {
-      console.error("❌ Error fetching prompt templates:", error);
-      return;
-    }
-
-    if (data) {
-      setPromptTemplates(data);
-
-      // If the current purpose was set by openSendToAI and exists, keep it
-      const exists = data.some((t) => t.purpose_key === purpose);
-
-      if (!exists) {
-        const defaultTemplate =
-          data.find((t) => t.purpose_key === "chapter_tree") ||
-          data.find((t) => t.purpose_key === "interactive_chapter_tree") ||
-          data[0];
-
-        if (defaultTemplate) {
-          setPurpose(defaultTemplate.purpose_key);
-        }
-      }
-    }
-  };
-
-  /* ---------- BUILD FINAL PROMPT ---------- */
+  /* ===========================
+      FINAL PROMPT BUILDER
+     ===========================*/
   const buildFinalPrompt = () => {
     const template = promptTemplates.find((t) => t.purpose_key === purpose);
     if (!template) return "";
 
-    const { system_prompt, user_prompt } = template;
-
     const hierarchy = `
 === HIERARCHY CONTEXT ===
-Course:  ${hierarchyContext?.course?.name || hierarchyContext?.course?.course_name}
-Level:   ${hierarchyContext?.level?.name || hierarchyContext?.level?.level_name}
-Group:   ${hierarchyContext?.group?.name || hierarchyContext?.group?.group_name}
-Paper:   ${hierarchyContext?.paper?.name || hierarchyContext?.paper?.paper_title}
-Subject: ${hierarchyContext?.subject?.name || hierarchyContext?.subject?.subject_name}
-Chapter: ${hierarchyContext?.chapter?.name || hierarchyContext?.chapter?.chapter_name}
+Course:  ${hierarchyContext?.course?.name}
+Level:   ${hierarchyContext?.level?.name}
+Group:   ${hierarchyContext?.group?.name}
+Paper:   ${hierarchyContext?.paper?.name}
+Subject: ${hierarchyContext?.subject?.name}
+Chapter: ${hierarchyContext?.chapter?.name}
 =========================
 `;
 
-   const resourcesBlock = `
-=== SELECTED RESOURCES ===
+    const resourcesBlock = `
+=== FILE INPUTS ===
 ${selectedResources
-  .map((res, idx) => `${idx + 1}. ${res.title || res.name} (${res.content_type})`)
+  .map(
+    (r, idx) =>
+      `${idx + 1}. ${r.title}
+File Path: ${r.file_path || "NULL"}`
+  )
   .join("\n")}
-=========================
 `;
 
+    const finalPrompt = `
+${template.system_prompt}
 
-    return `
-${system_prompt}
-
-${user_prompt || ""}
+${template.user_prompt || ""}
 
 ${hierarchy}
 
 ${resourcesBlock}
 
-IMPORTANT RULES:
-- Use ONLY the provided hierarchy + resources.
-- No hallucination.
-- Output MUST be valid JSON.
-- No markdown.
-- No explanation outside JSON.
-- Output format must follow instructions exactly.
-`.trim();
+RULES:
+- Use ONLY provided files
+- No hallucination
+- Output JSON only
+    `.trim();
+
+    console.log("🧩 [Modal] Prompt Built:", finalPrompt);
+
+    return finalPrompt;
   };
 
-  /* ---------- RESET LOGIC ON OPEN ---------- */
+  /* ===========================
+      BUILD PROMPT ONLY WHEN SAFE
+     ===========================*/
   useEffect(() => {
-    if (!open) {
-      setStep(1);
-      setLoading(false);
-      setResult(null);
-      setEditablePrompt("");
-      setCustomPrompt("");
-      return;
-    }
+    if (!open) return;
+    if (!purpose) return;
+    if (promptTemplates.length === 0) return;
+
+    console.log("⚡ [Modal] Rebuilding prompt after templates load");
 
     const p = buildFinalPrompt();
-    if (p) {
-      setEditablePrompt(p);
-    }
+    if (p) setEditablePrompt(p);
   }, [open, purpose, promptTemplates]);
 
   const handleContinue = () => {
@@ -192,261 +182,50 @@ IMPORTANT RULES:
     setStep(2);
   };
 
+  /* ===========================
+      SEND TO AI
+     ===========================*/
   const handleSend = async () => {
     setLoading(true);
     setResult(null);
+
+    console.log("🚀 [Modal] Sending to AI…", {
+      purpose,
+      promptLength: editablePrompt?.length,
+      resources: selectedResources,
+    });
+
     try {
-      const aiResult = await onAISendAction(
-  purpose,
-  editablePrompt,
-  selectedResources
-);
-
-      setResult(aiResult);
-    } catch (err) {
-      setResult("❌ Error processing with AI.");
-      console.error(err);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  /* ---------- HELPER: map purpose → chapter column key ---------- */
-  const mapPurposeToColumn = (p: string): string | null => {
-    // Normalise various keys to chapter table column names
-    if (
-      p === "chapter_tree" ||
-      p === "interactive_chapter_tree" ||
-      p === "concept-tree-json"
-    ) {
-      return "chapter_tree";
-    }
-    if (p === "teaching_plan" || p === "teaching-plan") return "teaching_plan";
-    if (p === "question_bank" || p === "questions") return "question_bank";
-    if (p === "summary") return "summary";
-    if (p === "ai_keywords" || p === "keywords") return "ai_keywords";
-    return null;
-  };
-
-  /* ---------- HELPER: update ai_meta in chapters ---------- */
-  const updateAiMeta = async (
-    chapterId: string,
-    key: string,
-    metaPatch: Record<string, any>
-  ) => {
-    try {
-      const { data: existing, error: metaErr } = await supabase
-        .from("chapters")
-        .select("ai_meta")
-        .eq("id", chapterId)
-        .single();
-
-      if (metaErr) {
-        console.error("❌ Error loading ai_meta:", metaErr);
-      }
-
-      const currentMeta = existing?.ai_meta || {};
-      const newMeta = {
-        ...currentMeta,
-        [key]: {
-          ...(currentMeta?.[key] || {}),
-          ...metaPatch,
-        },
-      };
-
-      const { error: updateErr } = await supabase
-        .from("chapters")
-        .update({ ai_meta: newMeta })
-        .eq("id", chapterId);
-
-      if (updateErr) {
-        console.error("❌ Error updating ai_meta:", updateErr);
-      } else {
-        console.log("✅ ai_meta updated for key:", key, newMeta[key]);
-      }
-    } catch (e) {
-      console.error("💥 Unexpected ai_meta update error:", e);
-    }
-  };
-
-  /* ---------- SAVE BUTTON HANDLER (WITH META) ---------- */
-  const handleSave = async () => {
-    console.log("🟦 [Save] Button clicked, purpose:", purpose);
-
-    const chapterId = hierarchyContext?.chapter?.id;
-    if (!chapterId) {
-      console.error("❌ [Save] chapterId missing", hierarchyContext);
-      alert("❌ Cannot save: Chapter ID missing.");
-      return;
-    }
-
-    if (!result) {
-      alert("❌ No AI result available to save.");
-      return;
-    }
-
-    const colKey = mapPurposeToColumn(purpose);
-    if (!colKey) {
-      alert(
-        `❌ Unknown purpose "${purpose}". Please ensure purpose_key matches chapter column names.`
+      const output = await onAISendAction(
+        purpose,
+        editablePrompt,
+        selectedResources
       );
-      return;
-    }
 
-    const now = new Date().toISOString();
+      console.log("📥 [Modal] AI Output:", output);
 
-    // ====== SPECIAL CASE: CHAPTER TREE (JSON + existing API route) ======
-    if (colKey === "chapter_tree") {
-      let raw = result.trim();
-      console.log("📝 [SaveTree] Raw AI result:", raw);
-
-      if (raw.startsWith("```")) {
-        const firstBrace = raw.indexOf("{");
-        const lastBrace = raw.lastIndexOf("}");
-        if (firstBrace !== -1 && lastBrace !== -1) {
-          raw = raw.slice(firstBrace, lastBrace + 1);
-          console.log(
-            "✂️ [SaveTree] Stripped code fences, cleaned JSON:",
-            raw
-          );
-        }
-      }
-
-      let parsedTree: any;
-      try {
-        parsedTree = JSON.parse(raw);
-        console.log("🟩 [SaveTree] Parsed Tree:", parsedTree);
-      } catch (err) {
-        console.error("❌ [SaveTree] JSON parse error:", err, raw);
-        alert(
-          "⚠️ AI output is not valid JSON even after cleaning. Please check console."
-        );
-        return;
-      }
-
-      try {
-        console.log("📤 [SaveTree] Sending POST → /api/chapter-tree/save");
-        const res = await fetch("/api/chapter-tree/save", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            chapter_id: chapterId,
-            tree: parsedTree,
-          }),
-        });
-
-        const text = await res.text();
-        console.log("📥 [SaveTree] Response:", res.status, text);
-
-        if (!res.ok) {
-          alert("❌ Failed to save chapter tree. Check console for details.");
-          return;
-        }
-
-        // Build TITLE from JSON content (Option B: smart, based on content)
-        const treeTitle =
-          parsedTree.chapter ||
-          hierarchyContext?.chapter?.chapter_name ||
-          "Interactive Chapter Tree";
-
-        await updateAiMeta(chapterId, "chapter_tree", {
-          title: treeTitle,
-          updated_at: now,
-          model: "gpt-5.1-mini",
-          source_resources: selectedResources.map((r: any) => ({
-            id: r.id,
-            title: r.title || r.name || "Untitled",
-            type: r.content_type || "unknown",
-          })),
-        });
-
-        alert("✅ Chapter Tree saved successfully!");
-      } catch (err) {
-        console.error("💥 [SaveTree] Network error:", err);
-        alert("❌ Network error while saving tree.");
-      }
-
-      return;
-    }
-
-    // ====== OTHER OUTPUTS: TEACHING PLAN / QUESTION BANK / SUMMARY / KEYWORDS ======
-    try {
-      const updatePayload: any = {};
-      updatePayload[colKey] = result; // result is markdown / text
-
-      // Load existing ai_meta and update
-      const titleBase =
-        hierarchyContext?.chapter?.chapter_name ||
-        hierarchyContext?.chapter?.name ||
-        "Chapter";
-
-      let suffix = "";
-      if (colKey === "teaching_plan") suffix = "Teaching Module";
-      if (colKey === "question_bank") suffix = "Question Bank";
-      if (colKey === "summary") suffix = "Revision Summary";
-      if (colKey === "ai_keywords") suffix = "Keyword List";
-
-      const metaTitle = `${titleBase} — ${suffix || colKey}`;
-
-      const { data: existing, error: metaErr } = await supabase
-        .from("chapters")
-        .select("ai_meta")
-        .eq("id", chapterId)
-        .single();
-
-      if (metaErr) {
-        console.error("❌ Error loading ai_meta:", metaErr);
-      }
-
-      const currentMeta = existing?.ai_meta || {};
-      const newMeta = {
-        ...currentMeta,
-        [colKey]: {
-          ...(currentMeta?.[colKey] || {}),
-          title: metaTitle,
-          updated_at: now,
-          model: "gpt-5.1-mini",
-          source_resources: selectedResources.map((r: any) => ({
-            id: r.id,
-            title: r.title || r.name || "Untitled",
-            type: r.content_type || "unknown",
-          })),
-        },
-      };
-
-      updatePayload.ai_meta = newMeta;
-
-      console.log("📤 [Save] Updating chapter with payload:", updatePayload);
-      const { error: updateErr } = await supabase
-        .from("chapters")
-        .update(updatePayload)
-        .eq("id", chapterId);
-
-      if (updateErr) {
-        console.error("❌ Error updating chapter outputs:", updateErr);
-        alert("❌ Failed to save AI output. Check console.");
-        return;
-      }
-
-      alert("✅ AI output saved to chapter!");
+      setResult(output);
     } catch (err) {
-      console.error("💥 [Save] Error:", err);
-      alert("❌ Error saving AI output.");
+      console.error("💥 [Modal] AI Run Error:", err);
+      setResult("❌ Error processing with AI.");
     }
+
+    setLoading(false);
   };
 
-  /* ---------- RENDER ---------- */
+  /* ===========================
+      RENDER UI
+     ===========================*/
   return (
     <Dialog open={open} onOpenChange={(isOpen) => !isOpen && onCloseAction()}>
-      <DialogContent className="w-[90vw] sm:max-w-[90vw] p-0 rounded-2xl bg-white/10 backdrop-blur-md border border-white/10">
-        <div className="max-h-[85vh] overflow-y-auto p-6">
+      <DialogContent className="w-[90vw] sm:max-w-[90vw] p-0 rounded-xl">
+        <div className="p-6 max-h-[85vh] overflow-y-auto">
           <DialogHeader>
-            <DialogTitle className="flex items-center gap-2 text-lg font-semibold">
-              <Brain className="w-5 h-5 text-blue-400" /> Send to AI
+            <DialogTitle className="flex items-center gap-2">
+              <Brain className="w-5 h-5 text-blue-500" /> Send to AI
             </DialogTitle>
             <DialogDescription>
-              Selected: {selectedResources.length} resource
-              {selectedResources.length !== 1 && "s"}
+              {selectedResources.length} resource(s) selected
             </DialogDescription>
           </DialogHeader>
 
@@ -455,23 +234,20 @@ IMPORTANT RULES:
             <div className="space-y-4 mt-4">
               <RadioGroup
                 value={purpose}
-                onValueChange={(val) => {
-                  setPurpose(val);
-                  const p = buildFinalPrompt();
-                  setEditablePrompt(p);
+                onValueChange={(v) => {
+                  setPurpose(v);
                 }}
-                className="space-y-3"
               >
                 {promptTemplates.map((p) => (
                   <div key={p.id} className="flex items-center space-x-2">
-                    <RadioGroupItem value={p.purpose_key} id={p.purpose_key} />
+                    <RadioGroupItem id={p.purpose_key} value={p.purpose_key} />
                     <Label htmlFor={p.purpose_key}>{p.title}</Label>
                   </div>
                 ))}
 
                 <div className="flex items-center space-x-2">
-                  <RadioGroupItem value="custom" id="custom" />
-                  <Label htmlFor="custom">🧠 Custom Prompt</Label>
+                  <RadioGroupItem id="custom" value="custom" />
+                  <Label htmlFor="custom">Custom Prompt</Label>
                 </div>
               </RadioGroup>
 
@@ -482,19 +258,16 @@ IMPORTANT RULES:
                     setCustomPrompt(e.target.value);
                     setEditablePrompt(e.target.value);
                   }}
-                  placeholder="Type your custom prompt"
-                  className="mt-3 min-h-[150px]"
+                  placeholder="Write custom prompt"
                 />
               )}
 
-              <div className="mt-4 p-3 bg-white/5 border border-white/10 rounded-lg">
-                <h4 className="font-semibold text-blue-300 mb-2">
-                  Prompt Preview
-                </h4>
+              <div>
+                <h4 className="font-semibold mb-1">Prompt Preview</h4>
                 <Textarea
+                  className="min-h-[250px]"
                   value={editablePrompt}
                   onChange={(e) => setEditablePrompt(e.target.value)}
-                  className="min-h-[250px]"
                 />
               </div>
 
@@ -506,83 +279,47 @@ IMPORTANT RULES:
 
           {/* ---------- STEP 2 ---------- */}
           {step === 2 && (
-            <>
-              {loading && (
+            <div>
+              {loading ? (
                 <div className="flex flex-col items-center py-10">
-                  <Loader2 className="w-8 h-8 animate-spin text-blue-400" />
-                  <p className="text-sm mt-3">Processing...</p>
+                  <Loader2 className="w-8 h-8 animate-spin" />
+                  <p>Processing…</p>
                 </div>
-              )}
-
-              {!loading && !result && (
+              ) : !result ? (
                 <DialogFooter>
                   <Button onClick={handleSend}>Send to AI</Button>
                 </DialogFooter>
-              )}
-
-              {!loading && result && (
+              ) : (
                 <motion.div
                   initial={{ opacity: 0, y: 30 }}
                   animate={{ opacity: 1, y: 0 }}
                   className="mt-4 space-y-6"
                 >
-                  <div className="flex items-center gap-2 text-green-400">
+                  <div className="flex items-center gap-2 text-green-500">
                     <CheckCircle2 className="w-5 h-5" />
-                    <span className="text-lg font-medium">
-                      AI Response Ready
-                    </span>
+                    <span className="font-medium">AI Output Ready</span>
                   </div>
 
-                  <div className="bg-white/10 border border-white/10 p-4 rounded-md">
-                    <p>
-                      <strong>Purpose:</strong> {purpose}
-                    </p>
-                    <p className="text-xs text-gray-400 whitespace-pre-wrap">
-                      {editablePrompt}
-                    </p>
-                  </div>
-
-                  <div className="border bg-white/5 rounded-md p-6 text-white">
-                    <h4 className="text-blue-300 mb-3 font-semibold">
-                      Output Preview
-                    </h4>
-                    <ScrollArea className="h-[60vh]">
-                      <pre className="text-xs whitespace-pre-wrap">
-                        {result}
-                      </pre>
-                    </ScrollArea>
-                  </div>
+                  <ScrollArea className="h-[60vh] border rounded-lg p-3 bg-gray-50">
+                    <pre className="text-xs whitespace-pre-wrap">{result}</pre>
+                  </ScrollArea>
 
                   <DialogFooter>
-                    <Button variant="default" onClick={handleSave}>
-                      Save
-                    </Button>
-
                     <Button
-                      variant="outline"
-                      onClick={() =>
-                        navigator.clipboard.writeText(editablePrompt)
-                      }
-                    >
-                      Copy Prompt
-                    </Button>
-                    <Button
-                      variant="outline"
-                      disabled={!result}
                       onClick={() => navigator.clipboard.writeText(result!)}
                     >
                       Copy Result
                     </Button>
                     <Button variant="outline" onClick={() => setStep(1)}>
-                      ← Back
+                      Back
                     </Button>
                     <Button variant="secondary" onClick={() => setResult(null)}>
-                      <RefreshCw className="w-4 h-4 mr-1" /> Regenerate
+                      <RefreshCw className="mr-1 w-4 h-4" /> Regenerate
                     </Button>
                   </DialogFooter>
                 </motion.div>
               )}
-            </>
+            </div>
           )}
         </div>
       </DialogContent>

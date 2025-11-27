@@ -70,37 +70,48 @@ export default function ContentPage() {
 
   /* ---------------- AI Send ---------------- */
   /* ---------------- AI Send (RAG Version) ---------------- */
-async function handleAISend(
+/* ---------------- AI Send (RAG + Full Pipeline) ---------------- */
+// =============================
+// FIXED AI SEND HANDLER
+// =============================
+async function onAISendAction(
   purpose: string,
-  builtPrompt: string,
+  prompt: string,
   selectedResources: any[]
 ) {
   try {
-    const res = await fetch("/api/rag-query", {
+    console.log("📤 Sending to AI:", {
+      purpose,
+      promptLength: prompt?.length,
+      resourceCount: selectedResources?.length,
+      selectedResources,
+    });
+
+    const res = await fetch("/api/ai/run", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        question: builtPrompt,              // ⬅️ user prompt
-        chapterId: chapterId,               // ⬅️ REQUIRED for chunk filtering
-        contentId: selectedResources?.[0]?.id || null, // optional
-        purpose: purpose,                   // "chapter_plan" | "mind_map" | "question_bank"
-        maxChunks: purpose === "chapter_plan" ? 30 : 20
+        purpose,
+        prompt,
+        selectedResources,  // MUST MATCH EXACT KEY
       }),
     });
 
-    const data = await res.json();
+    const data = await res.json().catch(() => null);
 
     if (!res.ok) {
-      console.error("❌ RAG ERROR:", data);
-      return "❌ AI Error: " + (data.error || "Unknown error");
+      console.error("❌ FULL PIPELINE ERROR:", data || res.statusText);
+      return "❌ AI Error: " + (data?.error || res.statusText);
     }
 
-    return data.answer;                      // ⬅️ final AI output
-  } catch (err) {
-    console.error("❌ RAG system error:", err);
-    return "❌ AI Error";
+    console.log("✅ AI Output:", data);
+    return data.result || data.output || JSON.stringify(data);
+  } catch (err: any) {
+    console.error("💥 Pipeline crash:", err);
+    return "❌ Unexpected AI Error: " + err.message;
   }
 }
+
 
 
 
@@ -150,17 +161,18 @@ async function handleAISend(
 
       {/* ⭐ TABS */}
       <ContentTabs
-        chapterId={chapterId}
-        contentId={contents?.[0]?.id ?? ""} // ⭐ FIX: never null
-        refreshFlag={refreshFlag}
-        refreshAction={() => {
-          setRefreshFlag((prev) => !prev);
-          fetchContents();
-        }}
-        hierarchy={hierarchy}
-        onAISendAction={handleAISend}
-        onOpenYoutubeFinderAction={onOpenYoutubeFinderAction} // ⭐ FIX NAME
-      />
+  chapterId={chapterId}
+  contentId={contents?.[0]?.id ?? ""} 
+  refreshFlag={refreshFlag}
+  refreshAction={() => {
+    setRefreshFlag((prev) => !prev);
+    fetchContents();
+  }}
+  hierarchy={hierarchy}
+  onAISendAction={onAISendAction}       // ✅ FIX HERE
+  onOpenYoutubeFinderAction={onOpenYoutubeFinderAction}
+/>
+
 
       {/* ---------------- YouTube Finder Modal ---------------- */}
       {showFinder && finderUrl && (

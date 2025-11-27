@@ -331,9 +331,15 @@ export async function POST(req: Request) {
 try {
   console.log("🧠 Sending extracted text for vector indexing...");
 
-  const indexRes = await fetch(
-    `${process.env.NEXT_PUBLIC_BASE_URL}/api/index-content`,
-    {
+  // Auto-detect base URL like reindex does
+const baseUrl = req instanceof Request
+  ? new URL(req.url).origin
+  : process.env.NEXT_PUBLIC_BASE_URL;
+
+const internalUrl = `${baseUrl}/api/index-content`;
+
+const indexRes = await fetch(internalUrl, {
+
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({

@@ -1,21 +1,17 @@
-// src/app/api/rag-query/route.ts
 import { NextRequest, NextResponse } from "next/server";
 import { supabase } from "@/lib/supabaseClient";
 import { openai } from "@/lib/openai";
 
 export const maxDuration = 120;
 
-const SYSTEM_PROMPTS: Record<string, string> = {
-  chapter_plan:
-    "You are an expert CA faculty. Using ONLY the provided context, create a detailed concept-wise chapter plan. Include headings, subheadings, concept flow, and where relevant, mention numerical illustration topics without inventing anything not supported by the context.",
-  mind_map:
-    "You are an expert CA faculty. Using ONLY the provided context, create a hierarchical mind map (bullet hierarchy) with main topics, subtopics, and relationships.",
-  question_bank:
-    "You are an assessment expert for CA students. Using ONLY the provided context, create a high-quality mix of conceptual, numerical, and exam-style questions with brief answers.",
-  summary:
-    "Summarize the chapter using ONLY the provided context. Preserve all important definitions, formulas, and result statements.",
-  generic:
-    "You are a helpful teaching assistant. Use ONLY the provided context. If something is not in the context, say you don't have enough information.",
+type ChunkMatch = {
+  id: string;
+  chapter_id: string | null;
+  content_id: string | null;
+  source_type: string | null;
+  source_name: string | null;
+  content_text: string;
+  similarity: number;
 };
 
 export async function POST(req: NextRequest) {
@@ -25,34 +21,47 @@ export async function POST(req: NextRequest) {
       question,
       chapterId,
       contentId,
-      maxChunks = 20,
-      purpose = "generic",
-    }: {
-      question: string;
-      chapterId?: string;
-      contentId?: string;
-      maxChunks?: number;
-      purpose?: string;
+      maxChunks = 40,
+      purpose,
     } = body;
 
-    if (!question) {
+    if (!question) return NextResponse.json({ error: "question is required" }, { status: 400 });
+    if (!purpose) return NextResponse.json({ error: "purpose is required" }, { status: 400 });
+
+    /* ------------------------------------------------------------------
+       LOAD PROMPT TEMPLATE
+    ------------------------------------------------------------------ */
+    const { data: template, error: promptErr } = await supabase
+      .from("ai_prompt_templates")
+      .select("*")
+      .eq("purpose_key", purpose)
+      .eq("is_active", true)
+      .single();
+
+    if (promptErr || !template) {
       return NextResponse.json(
-        { error: "question is required" },
+        { error: `No active prompt found for purpose_key = ${purpose}` },
         { status: 400 }
       );
     }
 
-    const systemPrompt = SYSTEM_PROMPTS[purpose] ?? SYSTEM_PROMPTS.generic;
+    const systemPrompt = template.system_prompt;
+    const baseUserPrompt = template.user_prompt ?? "";
 
-    // 1) Embed the question
-    const emb = await openai.embeddings.create({
+    /* ------------------------------------------------------------------
+       EMBEDDING
+    ------------------------------------------------------------------ */
+    const embeddingRes = await openai.embeddings.create({
       model: "text-embedding-3-small",
       input: question,
     });
-    const queryEmbedding = emb.data[0].embedding;
 
-    // 2) Vector search via Supabase RPC
-    const { data: matches, error: matchError } = await supabase.rpc(
+    const queryEmbedding = embeddingRes.data[0].embedding;
+
+    /* ------------------------------------------------------------------
+       VECTOR SEARCH
+    ------------------------------------------------------------------ */
+    const { data: matches, error: vectorErr } = await supabase.rpc(
       "match_content_chunks",
       {
         query_embedding: queryEmbedding,
@@ -62,56 +71,130 @@ export async function POST(req: NextRequest) {
       }
     );
 
-    if (matchError) {
-      console.error("match_content_chunks error:", matchError);
-      return NextResponse.json(
-        { error: "Failed to fetch matching chunks", details: matchError.message },
-        { status: 500 }
-      );
+    if (vectorErr) {
+      return NextResponse.json({ error: "Vector search failed", details: vectorErr.message }, { status: 500 });
     }
 
     if (!matches || matches.length === 0) {
-      return NextResponse.json(
-        { error: "No relevant context found" },
-        { status: 404 }
-      );
+      return NextResponse.json({ error: "No relevant context found" }, { status: 404 });
     }
 
-    const contextText = matches
-      .map(
-        (m: any, idx: number) =>
-          `# Chunk ${idx + 1} (similarity: ${m.similarity?.toFixed(3) ?? "?"})\n${m.content_text}`
-      )
+    const typedMatches = matches as ChunkMatch[];
+
+    /* 🟦 LOG: Retrieved chunks */
+    console.log("🟦 RAG → Retrieved Chunks:", JSON.stringify(typedMatches.map(m => ({
+      id: m.id,
+      similarity: m.similarity,
+      preview: m.content_text.substring(0, 200)
+    })), null, 2));
+
+    /* ------------------------------------------------------------------
+       MERGE CONTEXT
+    ------------------------------------------------------------------ */
+    const contextText = typedMatches
+      .map((m, idx) => `# Chunk ${idx + 1} (sim=${m.similarity.toFixed(3)})\n${m.content_text}`)
       .join("\n\n");
 
-    // 3) Call GPT with context
+    /* 🟦 LOG: Full merged context */
+    console.log("🟦 RAG → Merged Context:", contextText.substring(0, 2000)); // limit to avoid huge logs
+
+    // 4.5) Load chapter tree if chapterId is given (for teaching plan especially)
+
+
+    /* ------------------------------------------------------------------
+       FINAL USER MESSAGE
+    ------------------------------------------------------------------ */
+    /* ------------------------------------------------------------------
+   5) FINAL USER MESSAGE (with chapter tree for teaching plan)
+------------------------------------------------------------------ */
+
+let finalUserMessage = "";
+
+// Load chapter tree for richer teaching plan
+let chapterTree = null;
+if (chapterId) {
+  const { data: chapterRow } = await supabase
+    .from("chapters")
+    .select("chapter_tree")
+    .eq("id", chapterId)
+    .single();
+
+  chapterTree = chapterRow?.chapter_tree ?? null;
+}
+
+// Teaching plan gets a special combined prompt
+if (purpose === "teaching_plan") {
+  finalUserMessage = `
+${baseUserPrompt}
+
+### CHAPTER TREE (Concept Map)
+${chapterTree ? JSON.stringify(chapterTree, null, 2) : "N/A"}
+
+### TASK
+Generate a deeply detailed teaching plan for this chapter.
+
+### CONTEXT (Retrieved ICAI Text)
+${contextText}
+  `.trim();
+
+} else {
+  finalUserMessage = `
+${baseUserPrompt}
+
+### QUESTION
+${question}
+
+### CONTEXT (Retrieved)
+${contextText}
+  `.trim();
+}
+
+
+    /* 🟦 LOG: Final user prompt */
+    console.log("🟦 RAG → Final User Prompt:", finalUserMessage.substring(0, 4000));
+
+    /* 🟦 LOG: System prompt */
+    console.log("🟦 RAG → System Prompt:", systemPrompt);
+
+    
+    /* ------------------------------------------------------------------
+       CALL OPENAI
+    ------------------------------------------------------------------ */
     const completion = await openai.chat.completions.create({
-      model: "gpt-4.1-mini", // or "gpt-4.1" if you want better
+      model: template.model || "gpt-4o-mini",
+      temperature: 0.2,
       messages: [
         { role: "system", content: systemPrompt },
-        {
-          role: "user",
-          content: `QUESTION:\n${question}\n\nCONTEXT:\n${contextText}`,
-        },
+        { role: "user", content: finalUserMessage },
       ],
-      temperature: 0.2,
+       max_tokens: 2000,
     });
 
-    const answer = completion.choices[0]?.message?.content ?? "";
+    const finalAnswer = completion.choices[0]?.message?.content ?? "";
 
+    /* ------------------------------------------------------------------
+       RETURN (now includes debugging data)
+    ------------------------------------------------------------------ */
     return NextResponse.json({
-      answer,
-      usedChunks: matches.map((m: any) => ({
+      answer: finalAnswer,
+      usedChunks: typedMatches.map((m) => ({
         id: m.id,
-        chapterId: m.chapter_id,
         contentId: m.content_id,
         sourceType: m.source_type,
         sourceName: m.source_name,
         similarity: m.similarity,
       })),
+
+      // 🟦 Return prompt + context to frontend
+      debug: {
+        systemPrompt,
+        finalUserMessage,
+        contextPreview: contextText.substring(0, 2000),
+      },
     });
+
   } catch (err: any) {
-    console.error("rag-query error:", err);
+    console.error("rag-query fatal error:", err);
     return NextResponse.json(
       { error: "Internal server error", details: err.message },
       { status: 500 }

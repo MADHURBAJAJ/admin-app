@@ -1,4 +1,4 @@
-// src/app/api/reindex-content/route.ts
+// /src/app/api/reindex-content/route.ts
 import { NextRequest, NextResponse } from "next/server";
 import { supabase } from "@/lib/supabaseClient";
 
@@ -6,111 +6,115 @@ export const maxDuration = 300;
 
 export async function POST(req: NextRequest) {
   try {
-    const { chapterId, contentIds } = await req.json();
+    const { contentIds } = await req.json();
 
-    if (!contentIds || !Array.isArray(contentIds) || contentIds.length === 0) {
+    console.log("📥 /api/reindex-content body:", { contentIds });
+
+    if (!Array.isArray(contentIds) || contentIds.length === 0) {
       return NextResponse.json(
-        { error: "contentIds must be a non-empty array" },
+        { error: "contentIds[] is required" },
         { status: 400 }
       );
     }
 
-    console.log("🔄 Reindexing contents:", contentIds);
-
-    // 1) DELETE OLD CHUNKS FOR THESE CONTENT IDs
-    console.log("🗑️ Removing old chunks…");
-    const { error: delErr } = await supabase
-      .from("content_chunks")
-      .delete()
-      .in("content_id", contentIds);
-
-    if (delErr) {
-      console.error("❌ Failed deleting old chunks:", delErr);
-      return NextResponse.json(
-        { error: "Failed deleting chunks", details: delErr.message },
-        { status: 500 }
-      );
-    }
-
-    // 2) FETCH CONTENT DETAILS
+    // ---------------------------
+    // 1) Fetch content rows
+    // ---------------------------
     const { data: contents, error: fetchErr } = await supabase
       .from("contents")
-      .select(
-        "id, chapter_id, title, content_type, resource_type, extracted_text, transcript"
-      )
+      .select("id, chapter_id, extracted_text, transcript_text")
       .in("id", contentIds);
 
     if (fetchErr) {
-      console.error("❌ Failed fetching contents:", fetchErr);
+      console.error("❌ Fetch error:", fetchErr);
       return NextResponse.json(
-        { error: "Failed fetching contents", details: fetchErr.message },
+        {
+          error: "Failed fetching contents",
+          details: fetchErr.message,
+        },
         { status: 500 }
       );
     }
 
     if (!contents || contents.length === 0) {
       return NextResponse.json(
-        { error: "No matching contents found" },
+        { error: "No content found for these IDs" },
         { status: 404 }
       );
     }
 
+    console.log("📄 Contents loaded for reindex:", contents.length);
+
     let indexed = 0;
     let skipped = 0;
 
-    // 3) REINDEX EACH CONTENT
-    for (const item of contents) {
-      let text: string | null = null;
+    // ---------------------------
+    // 2) Loop through each content
+    // ---------------------------
+    for (const c of contents) {
+      const text =
+        c.extracted_text ||
+        c.transcript_text ||
+        null;
 
-      if (item.content_type === "pdf") {
-        text = item.extracted_text;
-      } else if (item.content_type === "youtube") {
-        text = item.transcript;
-      } else {
-        text = item.extracted_text; // teacher notes, documents, etc
-      }
-
-      if (!text || text.trim().length < 40) {
-        console.log(`⚠️ Skipping ${item.id} — No text`);
+      if (!text) {
+        console.warn("⚠️ Skipping — no extracted_text/transcript:", c.id);
         skipped++;
         continue;
       }
 
-      console.log(`📚 Indexing: ${item.title} (${text.length} chars)`);
-
-      const res = await fetch(
-        `${process.env.NEXT_PUBLIC_BASE_URL}/api/index-content`,
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            chapterId: item.chapter_id,
-            contentId: item.id,
-            sourceType: item.resource_type || item.content_type,
-            sourceName: item.title,
-            text,
-          }),
-        }
+      console.log(
+        `📤 Reindexing content ${c.id} for chapter ${c.chapter_id}…`
       );
 
+      // ---------------------------
+      // 3) Call index-content internally
+      // ---------------------------
+      // 3️⃣ Call index-content internally (auto-detect base URL)
+const internalUrl = `${req.nextUrl.origin}/api/index-content`;
+
+const res = await fetch(internalUrl, {
+  method: "POST",
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify({
+    chapterId: c.chapter_id,
+    contentId: c.id,
+    sourceType: "content",
+    sourceName: `content-${c.id}`,
+    text,
+  }),
+});
+
+
+      const resJson = await res.json();
+
       if (!res.ok) {
-        console.error("❌ Index-content failed for:", item.id, await res.text());
+        console.error("❌ index-content failed:", resJson);
+        skipped++;
         continue;
       }
 
+      // ---------------------------
+      // 4) Update chunk_count
+      // ---------------------------
+      await supabase
+        .from("contents")
+        .update({
+          chunk_count: resJson.chunks ?? 0,
+        })
+        .eq("id", c.id);
+
+      console.log("✅ Successfully reindexed content", c.id);
       indexed++;
     }
 
-    return NextResponse.json({
-      success: true,
-      indexed,
-      skipped,
-      totalRequested: contentIds.length,
-    });
+    console.log("✅ Reindex complete:", { indexed, skipped });
+
+    return NextResponse.json({ indexed, skipped });
   } catch (err: any) {
-    console.error("💥 Reindex-content error:", err);
+    console.error("🔥 Fatal error in reindex-content:", err);
     return NextResponse.json(
-      { error: "Internal server error", details: err.message },
+      { error: err.message || "Unexpected server error" },
       { status: 500 }
     );
   }
