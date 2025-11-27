@@ -73,22 +73,17 @@ async function downloadAudioToFile(youtubeUrl) {
 
   const args = [
     youtubeUrl,
-    "-f",
-    "bestaudio",
-    "-o",
-    outFile,
-    "--cookies-from-browser",
-    "chrome",
-    "--user-agent",
-    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/123.0.0.0 Safari/537.36",
-    "--referer",
-    "https://www.youtube.com/",
-    "--add-header",
-    "Origin: https://www.youtube.com",
-    "--add-header",
-    "Accept-Language: en-US,en;q=0.9",
+    "-f", "bestaudio",
+    "-o", outFile,
+
+    // IMPORTANT: cookies removed because Render does not have Chrome
+    "--user-agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:109.0) Gecko/20100101 Firefox/109.0",
+
+    "--referer", "https://www.youtube.com/",
+    "--add-header", "Origin: https://www.youtube.com",
+    "--add-header", "Accept-Language: en-US,en;q=0.9",
     "--force-ipv4",
-    "--no-check-certificates",
+    "--no-check-certificates"
   ];
 
   await runCommand("yt-dlp", args, "🎧 [YT-DLP]");
@@ -98,6 +93,7 @@ async function downloadAudioToFile(youtubeUrl) {
 
   return outFile;
 }
+
 
 /* ============================================================================
    2) Split audio file into 60s WAV chunks using ffmpeg
