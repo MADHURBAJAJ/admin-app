@@ -11,7 +11,8 @@ type ResourceListProps = {
   onAISendAction: (
     purpose: string,
     prompt: string,
-    selectedResources: any[]
+    selectedResources: any[],
+    chapterId: string
   ) => Promise<any>;
 };
 
@@ -41,10 +42,11 @@ export default function ResourceList({
   const handleAISendWrapper = async (
   purpose: string,
   prompt: string,
-  selectedResources: any[]
+  selectedResources: any[],
+  chapterId: string
 ) => {
   try {
-    const out = await onAISendAction(purpose, prompt, selectedResources);
+    const out = await onAISendAction(purpose, prompt, selectedResources, chapterId);
     console.log("📩 [ResourceList Wrapper] Parent returned:", out);
     return out;
   } catch (err) {
@@ -61,8 +63,8 @@ export default function ResourceList({
         hierarchy={hierarchy}
         refreshFlag={refreshFlag}
         refreshAction={fetchContents}
-        onAISendAction={(purpose, prompt, selectedResources) =>
-  handleAISendWrapper(purpose, prompt, selectedResources)
+        onAISendAction={(purpose, prompt, selectedResources, chapterId) =>
+  handleAISendWrapper(purpose, prompt, selectedResources, chapterId)
 }
 
       />

@@ -1,5 +1,5 @@
 import crypto from "crypto";
-import { AssistantTreeNode, FlatDbNode } from "./types";
+import type { AssistantTreeNode, FlatDbNode } from "../types";
 
 /**
  * Convert a nested Topic → Subtopic → Concept tree

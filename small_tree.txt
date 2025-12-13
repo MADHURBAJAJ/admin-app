@@ -1,0 +1,4613 @@
+.
+├── keys
+├── node_modules
+│   ├── @alloc
+│   │   └── quick-lru
+│   ├── @babel
+│   │   ├── code-frame
+│   │   │   └── lib
+│   │   ├── compat-data
+│   │   │   └── data
+│   │   ├── core
+│   │   │   ├── lib
+│   │   │   │   ├── config
+│   │   │   │   │   ├── files
+│   │   │   │   │   ├── helpers
+│   │   │   │   │   └── validation
+│   │   │   │   ├── errors
+│   │   │   │   ├── gensync-utils
+│   │   │   │   ├── parser
+│   │   │   │   │   └── util
+│   │   │   │   ├── tools
+│   │   │   │   ├── transformation
+│   │   │   │   │   ├── file
+│   │   │   │   │   └── util
+│   │   │   │   └── vendor
+│   │   │   └── src
+│   │   │       └── config
+│   │   │           └── files
+│   │   ├── generator
+│   │   │   └── lib
+│   │   │       ├── generators
+│   │   │       └── node
+│   │   ├── helper-compilation-targets
+│   │   │   └── lib
+│   │   ├── helper-globals
+│   │   │   └── data
+│   │   ├── helper-module-imports
+│   │   │   └── lib
+│   │   ├── helper-module-transforms
+│   │   │   └── lib
+│   │   ├── helper-string-parser
+│   │   │   └── lib
+│   │   ├── helper-validator-identifier
+│   │   │   └── lib
+│   │   ├── helper-validator-option
+│   │   │   └── lib
+│   │   ├── helpers
+│   │   │   └── lib
+│   │   │       └── helpers
+│   │   ├── parser
+│   │   │   ├── bin
+│   │   │   ├── lib
+│   │   │   └── typings
+│   │   ├── template
+│   │   │   └── lib
+│   │   ├── traverse
+│   │   │   └── lib
+│   │   │       ├── path
+│   │   │       │   ├── inference
+│   │   │       │   └── lib
+│   │   │       └── scope
+│   │   │           └── lib
+│   │   └── types
+│   │       └── lib
+│   │           ├── asserts
+│   │           │   └── generated
+│   │           ├── ast-types
+│   │           │   └── generated
+│   │           ├── builders
+│   │           │   ├── flow
+│   │           │   ├── generated
+│   │           │   ├── react
+│   │           │   └── typescript
+│   │           ├── clone
+│   │           ├── comments
+│   │           ├── constants
+│   │           │   └── generated
+│   │           ├── converters
+│   │           ├── definitions
+│   │           ├── modifications
+│   │           │   ├── flow
+│   │           │   └── typescript
+│   │           ├── retrievers
+│   │           ├── traverse
+│   │           ├── utils
+│   │           │   └── react
+│   │           └── validators
+│   │               ├── generated
+│   │               └── react
+│   ├── @derhuerst
+│   │   └── http-basic
+│   │       └── lib
+│   ├── @emnapi
+│   │   ├── core
+│   │   │   └── dist
+│   │   ├── runtime
+│   │   │   └── dist
+│   │   └── wasi-threads
+│   │       └── dist
+│   ├── @eslint
+│   │   ├── config-array
+│   │   │   └── dist
+│   │   │       ├── cjs
+│   │   │       │   └── std__path
+│   │   │       └── esm
+│   │   │           └── std__path
+│   │   ├── config-helpers
+│   │   │   └── dist
+│   │   │       ├── cjs
+│   │   │       └── esm
+│   │   ├── core
+│   │   │   └── dist
+│   │   │       ├── cjs
+│   │   │       └── esm
+│   │   ├── eslintrc
+│   │   │   ├── conf
+│   │   │   ├── dist
+│   │   │   └── lib
+│   │   │       ├── config-array
+│   │   │       ├── shared
+│   │   │       └── types
+│   │   ├── js
+│   │   │   ├── src
+│   │   │   │   └── configs
+│   │   │   └── types
+│   │   ├── object-schema
+│   │   │   └── dist
+│   │   │       ├── cjs
+│   │   │       └── esm
+│   │   └── plugin-kit
+│   │       └── dist
+│   │           ├── cjs
+│   │           └── esm
+│   ├── @eslint-community
+│   │   ├── eslint-utils
+│   │   │   └── node_modules
+│   │   │       └── eslint-visitor-keys
+│   │   │           ├── dist
+│   │   │           └── lib
+│   │   └── regexpp
+│   ├── @floating-ui
+│   │   ├── core
+│   │   │   └── dist
+│   │   ├── dom
+│   │   │   └── dist
+│   │   ├── react
+│   │   │   ├── dist
+│   │   │   └── utils
+│   │   ├── react-dom
+│   │   │   └── dist
+│   │   └── utils
+│   │       ├── dist
+│   │       └── dom
+│   ├── @google-cloud
+│   │   ├── documentai
+│   │   │   └── build
+│   │   │       ├── protos
+│   │   │       │   └── google
+│   │   │       │       └── cloud
+│   │   │       │           ├── document
+│   │   │       │           └── documentai
+│   │   │       └── src
+│   │   │           ├── v1
+│   │   │           └── v1beta3
+│   │   ├── paginator
+│   │   │   └── build
+│   │   │       └── src
+│   │   ├── projectify
+│   │   │   └── build
+│   │   │       └── src
+│   │   ├── promisify
+│   │   │   └── build
+│   │   │       └── src
+│   │   └── storage
+│   │       ├── build
+│   │       │   ├── cjs
+│   │       │   │   └── src
+│   │       │   │       └── nodejs-common
+│   │       │   └── esm
+│   │       │       └── src
+│   │       │           └── nodejs-common
+│   │       └── node_modules
+│   │           ├── agent-base
+│   │           │   └── dist
+│   │           ├── gaxios
+│   │           │   ├── build
+│   │           │   │   └── src
+│   │           │   └── node_modules
+│   │           │       ├── https-proxy-agent
+│   │           │       │   └── dist
+│   │           │       └── uuid
+│   │           │           └── dist
+│   │           ├── gcp-metadata
+│   │           │   └── build
+│   │           │       └── src
+│   │           ├── google-auth-library
+│   │           │   └── build
+│   │           │       └── src
+│   │           │           ├── auth
+│   │           │           └── crypto
+│   │           ├── google-logging-utils
+│   │           │   └── build
+│   │           │       └── src
+│   │           ├── gtoken
+│   │           │   └── build
+│   │           │       └── src
+│   │           ├── node-fetch
+│   │           │   └── lib
+│   │           ├── retry-request
+│   │           └── teeny-request
+│   │               ├── build
+│   │               │   └── src
+│   │               └── node_modules
+│   │                   └── uuid
+│   │                       └── dist
+│   ├── @grpc
+│   │   ├── grpc-js
+│   │   │   ├── build
+│   │   │   │   └── src
+│   │   │   │       └── generated
+│   │   │   │           ├── google
+│   │   │   │           │   └── protobuf
+│   │   │   │           ├── grpc
+│   │   │   │           │   └── channelz
+│   │   │   │           ├── validate
+│   │   │   │           └── xds
+│   │   │   │               ├── data
+│   │   │   │               └── service
+│   │   │   ├── proto
+│   │   │   │   ├── protoc-gen-validate
+│   │   │   │   │   └── validate
+│   │   │   │   └── xds
+│   │   │   │       └── xds
+│   │   │   │           ├── data
+│   │   │   │           │   └── orca
+│   │   │   │           └── service
+│   │   │   │               └── orca
+│   │   │   └── src
+│   │   │       └── generated
+│   │   │           ├── google
+│   │   │           │   └── protobuf
+│   │   │           ├── grpc
+│   │   │           │   └── channelz
+│   │   │           │       └── v1
+│   │   │           ├── validate
+│   │   │           └── xds
+│   │   │               ├── data
+│   │   │               │   └── orca
+│   │   │               └── service
+│   │   │                   └── orca
+│   │   └── proto-loader
+│   │       └── build
+│   │           ├── bin
+│   │           └── src
+│   ├── @headlessui
+│   │   └── react
+│   │       └── dist
+│   │           ├── components
+│   │           │   ├── button
+│   │           │   ├── checkbox
+│   │           │   ├── close-button
+│   │           │   ├── combobox
+│   │           │   ├── combobox-button
+│   │           │   ├── combobox-input
+│   │           │   ├── combobox-label
+│   │           │   ├── combobox-option
+│   │           │   ├── combobox-options
+│   │           │   ├── data-interactive
+│   │           │   ├── description
+│   │           │   ├── dialog
+│   │           │   ├── dialog-description
+│   │           │   ├── dialog-panel
+│   │           │   ├── dialog-title
+│   │           │   ├── disclosure
+│   │           │   ├── disclosure-button
+│   │           │   ├── disclosure-panel
+│   │           │   ├── field
+│   │           │   ├── fieldset
+│   │           │   ├── focus-trap
+│   │           │   ├── focus-trap-features
+│   │           │   ├── input
+│   │           │   ├── label
+│   │           │   ├── legend
+│   │           │   ├── listbox
+│   │           │   ├── listbox-button
+│   │           │   ├── listbox-label
+│   │           │   ├── listbox-option
+│   │           │   ├── listbox-options
+│   │           │   ├── listbox-selected-option
+│   │           │   ├── menu
+│   │           │   ├── menu-button
+│   │           │   ├── menu-heading
+│   │           │   ├── menu-item
+│   │           │   ├── menu-items
+│   │           │   ├── menu-section
+│   │           │   ├── menu-separator
+│   │           │   ├── popover
+│   │           │   ├── popover-backdrop
+│   │           │   ├── popover-button
+│   │           │   ├── popover-group
+│   │           │   ├── popover-overlay
+│   │           │   ├── popover-panel
+│   │           │   ├── portal
+│   │           │   ├── radio
+│   │           │   ├── radio-group
+│   │           │   ├── radio-group-description
+│   │           │   ├── radio-group-label
+│   │           │   ├── radio-group-option
+│   │           │   ├── select
+│   │           │   ├── switch
+│   │           │   ├── switch-description
+│   │           │   ├── switch-group
+│   │           │   ├── switch-label
+│   │           │   ├── tab
+│   │           │   ├── tab-group
+│   │           │   ├── tab-list
+│   │           │   ├── tab-panel
+│   │           │   ├── tab-panels
+│   │           │   ├── tabs
+│   │           │   ├── textarea
+│   │           │   ├── tooltip
+│   │           │   ├── transition
+│   │           │   ├── transition-child
+│   │           │   └── transitions
+│   │           ├── hooks
+│   │           │   ├── __mocks__
+│   │           │   └── document-overflow
+│   │           ├── internal
+│   │           ├── machines
+│   │           └── utils
+│   ├── @humanfs
+│   │   ├── core
+│   │   │   ├── dist
+│   │   │   └── src
+│   │   └── node
+│   │       ├── dist
+│   │       └── src
+│   ├── @humanwhocodes
+│   │   ├── module-importer
+│   │   │   ├── dist
+│   │   │   └── src
+│   │   └── retry
+│   │       └── dist
+│   ├── @img
+│   │   ├── colour
+│   │   ├── sharp-darwin-x64
+│   │   │   └── lib
+│   │   └── sharp-libvips-darwin-x64
+│   │       └── lib
+│   │           └── glib-2.0
+│   │               └── include
+│   ├── @isaacs
+│   │   └── cliui
+│   │       └── build
+│   │           └── lib
+│   ├── @jridgewell
+│   │   ├── gen-mapping
+│   │   │   ├── dist
+│   │   │   │   └── types
+│   │   │   ├── src
+│   │   │   └── types
+│   │   ├── remapping
+│   │   │   ├── dist
+│   │   │   ├── src
+│   │   │   └── types
+│   │   ├── resolve-uri
+│   │   │   └── dist
+│   │   │       └── types
+│   │   ├── sourcemap-codec
+│   │   │   ├── dist
+│   │   │   ├── src
+│   │   │   └── types
+│   │   └── trace-mapping
+│   │       ├── dist
+│   │       ├── src
+│   │       └── types
+│   ├── @js-sdsl
+│   │   └── ordered-map
+│   │       └── dist
+│   │           ├── cjs
+│   │           ├── esm
+│   │           └── umd
+│   ├── @mapbox
+│   │   └── node-pre-gyp
+│   │       ├── bin
+│   │       ├── lib
+│   │       │   └── util
+│   │       │       └── nw-pre-gyp
+│   │       └── node_modules
+│   │           ├── glob
+│   │           ├── node-fetch
+│   │           │   └── lib
+│   │           ├── rimraf
+│   │           └── semver
+│   │               ├── bin
+│   │               ├── classes
+│   │               ├── functions
+│   │               ├── internal
+│   │               └── ranges
+│   ├── @napi-rs
+│   │   ├── canvas
+│   │   ├── canvas-darwin-x64
+│   │   └── wasm-runtime
+│   │       └── dist
+│   ├── @next
+│   │   ├── env
+│   │   │   └── dist
+│   │   ├── eslint-plugin-next
+│   │   │   └── dist
+│   │   │       ├── rules
+│   │   │       └── utils
+│   │   └── swc-darwin-x64
+│   ├── @nodelib
+│   │   ├── fs.scandir
+│   │   │   └── out
+│   │   │       ├── adapters
+│   │   │       ├── providers
+│   │   │       ├── types
+│   │   │       └── utils
+│   │   ├── fs.stat
+│   │   │   └── out
+│   │   │       ├── adapters
+│   │   │       ├── providers
+│   │   │       └── types
+│   │   └── fs.walk
+│   │       └── out
+│   │           ├── providers
+│   │           ├── readers
+│   │           └── types
+│   ├── @nolyfill
+│   │   └── is-core-module
+│   ├── @pdf-lib
+│   │   ├── standard-fonts
+│   │   │   ├── dist
+│   │   │   ├── es
+│   │   │   └── lib
+│   │   └── upng
+│   │       ├── cjs
+│   │       └── dist
+│   ├── @pkgjs
+│   │   └── parseargs
+│   │       ├── examples
+│   │       └── internal
+│   ├── @protobufjs
+│   │   ├── aspromise
+│   │   │   └── tests
+│   │   ├── base64
+│   │   │   └── tests
+│   │   ├── codegen
+│   │   │   └── tests
+│   │   ├── eventemitter
+│   │   │   └── tests
+│   │   ├── fetch
+│   │   │   └── tests
+│   │   ├── float
+│   │   │   ├── bench
+│   │   │   └── tests
+│   │   ├── inquire
+│   │   │   └── tests
+│   │   │       └── data
+│   │   ├── path
+│   │   │   └── tests
+│   │   ├── pool
+│   │   │   └── tests
+│   │   └── utf8
+│   │       └── tests
+│   │           └── data
+│   ├── @radix-ui
+│   │   ├── number
+│   │   │   └── dist
+│   │   ├── primitive
+│   │   │   └── dist
+│   │   ├── react-alert-dialog
+│   │   │   ├── dist
+│   │   │   ├── node_modules
+│   │   │   │   └── @radix-ui
+│   │   │   │       └── react-slot
+│   │   │   │           └── dist
+│   │   │   └── src
+│   │   ├── react-arrow
+│   │   │   └── dist
+│   │   ├── react-checkbox
+│   │   │   └── dist
+│   │   ├── react-collection
+│   │   │   ├── dist
+│   │   │   └── node_modules
+│   │   │       └── @radix-ui
+│   │   │           └── react-slot
+│   │   │               └── dist
+│   │   ├── react-compose-refs
+│   │   │   └── dist
+│   │   ├── react-context
+│   │   │   └── dist
+│   │   ├── react-dialog
+│   │   │   ├── dist
+│   │   │   └── node_modules
+│   │   │       └── @radix-ui
+│   │   │           └── react-slot
+│   │   │               └── dist
+│   │   ├── react-direction
+│   │   │   └── dist
+│   │   ├── react-dismissable-layer
+│   │   │   └── dist
+│   │   ├── react-focus-guards
+│   │   │   └── dist
+│   │   ├── react-focus-scope
+│   │   │   └── dist
+│   │   ├── react-id
+│   │   │   └── dist
+│   │   ├── react-label
+│   │   │   ├── dist
+│   │   │   └── node_modules
+│   │   │       └── @radix-ui
+│   │   │           └── react-primitive
+│   │   │               └── dist
+│   │   ├── react-popover
+│   │   │   ├── dist
+│   │   │   └── node_modules
+│   │   │       └── @radix-ui
+│   │   │           └── react-slot
+│   │   │               └── dist
+│   │   ├── react-popper
+│   │   │   └── dist
+│   │   ├── react-portal
+│   │   │   └── dist
+│   │   ├── react-presence
+│   │   │   └── dist
+│   │   ├── react-primitive
+│   │   │   ├── dist
+│   │   │   └── node_modules
+│   │   │       └── @radix-ui
+│   │   │           └── react-slot
+│   │   │               └── dist
+│   │   ├── react-radio-group
+│   │   │   └── dist
+│   │   ├── react-roving-focus
+│   │   │   └── dist
+│   │   ├── react-scroll-area
+│   │   │   └── dist
+│   │   ├── react-select
+│   │   │   ├── dist
+│   │   │   └── node_modules
+│   │   │       └── @radix-ui
+│   │   │           └── react-slot
+│   │   │               └── dist
+│   │   ├── react-slot
+│   │   │   └── dist
+│   │   ├── react-switch
+│   │   │   └── dist
+│   │   ├── react-tabs
+│   │   │   └── dist
+│   │   ├── react-use-callback-ref
+│   │   │   └── dist
+│   │   ├── react-use-controllable-state
+│   │   │   └── dist
+│   │   ├── react-use-effect-event
+│   │   │   ├── dist
+│   │   │   └── src
+│   │   ├── react-use-escape-keydown
+│   │   │   └── dist
+│   │   ├── react-use-layout-effect
+│   │   │   └── dist
+│   │   ├── react-use-previous
+│   │   │   └── dist
+│   │   ├── react-use-rect
+│   │   │   └── dist
+│   │   ├── react-use-size
+│   │   │   └── dist
+│   │   ├── react-visually-hidden
+│   │   │   └── dist
+│   │   └── rect
+│   │       └── dist
+│   ├── @react-aria
+│   │   ├── focus
+│   │   │   ├── dist
+│   │   │   └── src
+│   │   ├── interactions
+│   │   │   ├── dist
+│   │   │   └── src
+│   │   ├── ssr
+│   │   │   ├── dist
+│   │   │   └── src
+│   │   └── utils
+│   │       ├── dist
+│   │       └── src
+│   │           └── shadowdom
+│   ├── @react-stately
+│   │   ├── flags
+│   │   │   ├── dist
+│   │   │   └── src
+│   │   └── utils
+│   │       ├── dist
+│   │       └── src
+│   ├── @react-types
+│   │   └── shared
+│   │       └── src
+│   ├── @rtsao
+│   │   └── scc
+│   ├── @supabase
+│   │   ├── auth-js
+│   │   │   ├── dist
+│   │   │   │   ├── main
+│   │   │   │   │   └── lib
+│   │   │   │   │       └── web3
+│   │   │   │   └── module
+│   │   │   │       └── lib
+│   │   │   │           └── web3
+│   │   │   └── src
+│   │   │       └── lib
+│   │   │           └── web3
+│   │   ├── functions-js
+│   │   │   ├── dist
+│   │   │   │   ├── main
+│   │   │   │   └── module
+│   │   │   └── src
+│   │   ├── postgrest-js
+│   │   │   ├── dist
+│   │   │   │   ├── cjs
+│   │   │   │   │   ├── select-query-parser
+│   │   │   │   │   └── types
+│   │   │   │   │       └── common
+│   │   │   │   └── esm
+│   │   │   └── src
+│   │   │       ├── select-query-parser
+│   │   │       └── types
+│   │   │           └── common
+│   │   ├── realtime-js
+│   │   │   ├── dist
+│   │   │   │   ├── main
+│   │   │   │   │   └── lib
+│   │   │   │   └── module
+│   │   │   │       └── lib
+│   │   │   └── src
+│   │   │       └── lib
+│   │   ├── storage-js
+│   │   │   ├── dist
+│   │   │   │   ├── main
+│   │   │   │   │   ├── lib
+│   │   │   │   │   │   └── vectors
+│   │   │   │   │   └── packages
+│   │   │   │   ├── module
+│   │   │   │   │   ├── lib
+│   │   │   │   │   │   └── vectors
+│   │   │   │   │   └── packages
+│   │   │   │   └── umd
+│   │   │   └── src
+│   │   │       ├── lib
+│   │   │       │   └── vectors
+│   │   │       └── packages
+│   │   └── supabase-js
+│   │       ├── dist
+│   │       │   ├── main
+│   │       │   │   └── lib
+│   │       │   │       └── rest
+│   │       │   │           └── types
+│   │       │   ├── module
+│   │       │   │   └── lib
+│   │       │   │       └── rest
+│   │       │   │           └── types
+│   │       │   └── umd
+│   │       └── src
+│   │           └── lib
+│   │               └── rest
+│   │                   └── types
+│   │                       └── common
+│   ├── @swc
+│   │   └── helpers
+│   │       ├── _
+│   │       │   ├── _apply_decorated_descriptor
+│   │       │   ├── _apply_decs_2203_r
+│   │       │   ├── _array_like_to_array
+│   │       │   ├── _array_with_holes
+│   │       │   ├── _array_without_holes
+│   │       │   ├── _assert_this_initialized
+│   │       │   ├── _async_generator
+│   │       │   ├── _async_generator_delegate
+│   │       │   ├── _async_iterator
+│   │       │   ├── _async_to_generator
+│   │       │   ├── _await_async_generator
+│   │       │   ├── _await_value
+│   │       │   ├── _call_super
+│   │       │   ├── _check_private_redeclaration
+│   │       │   ├── _class_apply_descriptor_destructure
+│   │       │   ├── _class_apply_descriptor_get
+│   │       │   ├── _class_apply_descriptor_set
+│   │       │   ├── _class_apply_descriptor_update
+│   │       │   ├── _class_call_check
+│   │       │   ├── _class_check_private_static_access
+│   │       │   ├── _class_check_private_static_field_descriptor
+│   │       │   ├── _class_extract_field_descriptor
+│   │       │   ├── _class_name_tdz_error
+│   │       │   ├── _class_private_field_destructure
+│   │       │   ├── _class_private_field_get
+│   │       │   ├── _class_private_field_init
+│   │       │   ├── _class_private_field_loose_base
+│   │       │   ├── _class_private_field_loose_key
+│   │       │   ├── _class_private_field_set
+│   │       │   ├── _class_private_field_update
+│   │       │   ├── _class_private_method_get
+│   │       │   ├── _class_private_method_init
+│   │       │   ├── _class_private_method_set
+│   │       │   ├── _class_static_private_field_destructure
+│   │       │   ├── _class_static_private_field_spec_get
+│   │       │   ├── _class_static_private_field_spec_set
+│   │       │   ├── _class_static_private_field_update
+│   │       │   ├── _class_static_private_method_get
+│   │       │   ├── _construct
+│   │       │   ├── _create_class
+│   │       │   ├── _create_for_of_iterator_helper_loose
+│   │       │   ├── _create_super
+│   │       │   ├── _decorate
+│   │       │   ├── _defaults
+│   │       │   ├── _define_enumerable_properties
+│   │       │   ├── _define_property
+│   │       │   ├── _dispose
+│   │       │   ├── _export_star
+│   │       │   ├── _extends
+│   │       │   ├── _get
+│   │       │   ├── _get_prototype_of
+│   │       │   ├── _identity
+│   │       │   ├── _inherits
+│   │       │   ├── _inherits_loose
+│   │       │   ├── _initializer_define_property
+│   │       │   ├── _initializer_warning_helper
+│   │       │   ├── _instanceof
+│   │       │   ├── _interop_require_default
+│   │       │   ├── _interop_require_wildcard
+│   │       │   ├── _is_native_function
+│   │       │   ├── _is_native_reflect_construct
+│   │       │   ├── _iterable_to_array
+│   │       │   ├── _iterable_to_array_limit
+│   │       │   ├── _iterable_to_array_limit_loose
+│   │       │   ├── _jsx
+│   │       │   ├── _new_arrow_check
+│   │       │   ├── _non_iterable_rest
+│   │       │   ├── _non_iterable_spread
+│   │       │   ├── _object_destructuring_empty
+│   │       │   ├── _object_spread
+│   │       │   ├── _object_spread_props
+│   │       │   ├── _object_without_properties
+│   │       │   ├── _object_without_properties_loose
+│   │       │   ├── _overload_yield
+│   │       │   ├── _possible_constructor_return
+│   │       │   ├── _read_only_error
+│   │       │   ├── _set
+│   │       │   ├── _set_prototype_of
+│   │       │   ├── _skip_first_generator_next
+│   │       │   ├── _sliced_to_array
+│   │       │   ├── _sliced_to_array_loose
+│   │       │   ├── _super_prop_base
+│   │       │   ├── _tagged_template_literal
+│   │       │   ├── _tagged_template_literal_loose
+│   │       │   ├── _throw
+│   │       │   ├── _to_array
+│   │       │   ├── _to_consumable_array
+│   │       │   ├── _to_primitive
+│   │       │   ├── _to_property_key
+│   │       │   ├── _ts_add_disposable_resource
+│   │       │   ├── _ts_decorate
+│   │       │   ├── _ts_dispose_resources
+│   │       │   ├── _ts_generator
+│   │       │   ├── _ts_metadata
+│   │       │   ├── _ts_param
+│   │       │   ├── _ts_values
+│   │       │   ├── _type_of
+│   │       │   ├── _unsupported_iterable_to_array
+│   │       │   ├── _update
+│   │       │   ├── _using
+│   │       │   ├── _using_ctx
+│   │       │   ├── _wrap_async_generator
+│   │       │   ├── _wrap_native_super
+│   │       │   ├── _write_only_error
+│   │       │   └── index
+│   │       ├── cjs
+│   │       ├── esm
+│   │       ├── scripts
+│   │       └── src
+│   ├── @tailwindcss
+│   │   ├── node
+│   │   │   └── dist
+│   │   ├── oxide
+│   │   ├── oxide-darwin-x64
+│   │   └── postcss
+│   │       └── dist
+│   ├── @tanstack
+│   │   ├── react-virtual
+│   │   │   ├── dist
+│   │   │   │   ├── cjs
+│   │   │   │   └── esm
+│   │   │   └── src
+│   │   └── virtual-core
+│   │       ├── dist
+│   │       │   ├── cjs
+│   │       │   └── esm
+│   │       └── src
+│   ├── @tensorflow
+│   │   ├── tfjs
+│   │   │   ├── dist
+│   │   │   │   ├── miniprogram
+│   │   │   │   └── tools
+│   │   │   │       └── custom_module
+│   │   │   ├── node_modules
+│   │   │   │   ├── ansi-regex
+│   │   │   │   ├── argparse
+│   │   │   │   │   └── lib
+│   │   │   │   │       ├── action
+│   │   │   │   │       │   ├── append
+│   │   │   │   │       │   └── store
+│   │   │   │   │       ├── argument
+│   │   │   │   │       └── help
+│   │   │   │   ├── cliui
+│   │   │   │   │   └── build
+│   │   │   │   │       └── lib
+│   │   │   │   ├── emoji-regex
+│   │   │   │   │   └── es2015
+│   │   │   │   ├── string-width
+│   │   │   │   ├── strip-ansi
+│   │   │   │   ├── wrap-ansi
+│   │   │   │   ├── yargs
+│   │   │   │   │   ├── build
+│   │   │   │   │   │   └── lib
+│   │   │   │   │   │       ├── typings
+│   │   │   │   │   │       └── utils
+│   │   │   │   │   ├── helpers
+│   │   │   │   │   ├── lib
+│   │   │   │   │   │   └── platform-shims
+│   │   │   │   │   └── locales
+│   │   │   │   └── yargs-parser
+│   │   │   │       └── build
+│   │   │   │           └── lib
+│   │   │   ├── src
+│   │   │   └── tools
+│   │   │       └── custom_module
+│   │   ├── tfjs-backend-cpu
+│   │   │   └── dist
+│   │   │       ├── kernels
+│   │   │       └── utils
+│   │   ├── tfjs-backend-webgl
+│   │   │   └── dist
+│   │   │       ├── kernel_utils
+│   │   │       ├── kernels
+│   │   │       │   └── FromPixels_utils
+│   │   │       └── miniprogram
+│   │   ├── tfjs-converter
+│   │   │   ├── dist
+│   │   │   │   ├── data
+│   │   │   │   ├── executor
+│   │   │   │   │   └── test_data
+│   │   │   │   ├── miniprogram
+│   │   │   │   └── operations
+│   │   │   │       ├── custom_op
+│   │   │   │       ├── executors
+│   │   │   │       └── op_list
+│   │   │   └── metadata
+│   │   ├── tfjs-core
+│   │   │   ├── dist
+│   │   │   │   ├── backends
+│   │   │   │   ├── gradients
+│   │   │   │   ├── io
+│   │   │   │   ├── miniprogram
+│   │   │   │   ├── ops
+│   │   │   │   │   ├── fused
+│   │   │   │   │   ├── image
+│   │   │   │   │   ├── linalg
+│   │   │   │   │   ├── losses
+│   │   │   │   │   ├── signal
+│   │   │   │   │   ├── sparse
+│   │   │   │   │   ├── spectral
+│   │   │   │   │   └── string
+│   │   │   │   ├── optimizers
+│   │   │   │   ├── platforms
+│   │   │   │   ├── public
+│   │   │   │   │   └── chained_ops
+│   │   │   │   └── scripts
+│   │   │   │       └── test_snippets
+│   │   │   └── node_modules
+│   │   │       ├── @types
+│   │   │       │   └── offscreencanvas
+│   │   │       ├── long
+│   │   │       │   ├── dist
+│   │   │       │   └── src
+│   │   │       └── node-fetch
+│   │   │           └── lib
+│   │   ├── tfjs-data
+│   │   │   ├── dist
+│   │   │   │   ├── datasets
+│   │   │   │   ├── iterators
+│   │   │   │   ├── miniprogram
+│   │   │   │   ├── sources
+│   │   │   │   └── util
+│   │   │   └── node_modules
+│   │   │       └── node-fetch
+│   │   │           └── lib
+│   │   ├── tfjs-layers
+│   │   │   └── dist
+│   │   │       ├── backend
+│   │   │       ├── engine
+│   │   │       ├── keras_format
+│   │   │       │   └── layers
+│   │   │       ├── layers
+│   │   │       │   ├── nlp
+│   │   │       │   │   ├── modeling
+│   │   │       │   │   ├── models
+│   │   │       │   │   │   └── gpt2
+│   │   │       │   │   └── preprocessing
+│   │   │       │   └── preprocessing
+│   │   │       ├── miniprogram
+│   │   │       └── utils
+│   │   └── tfjs-node
+│   │       ├── binding
+│   │       ├── build-tmp-napi-v8
+│   │       │   └── Release
+│   │       │       └── obj.target
+│   │       │           └── tfjs_binding
+│   │       │               └── binding
+│   │       ├── deps
+│   │       │   ├── include
+│   │       │   │   └── tensorflow
+│   │       │   │       ├── c
+│   │       │   │       │   └── eager
+│   │       │   │       └── core
+│   │       │   │           └── platform
+│   │       │   └── lib
+│   │       ├── dist
+│   │       │   ├── io
+│   │       │   ├── kernels
+│   │       │   └── proto
+│   │       ├── lib
+│   │       │   └── napi-v8
+│   │       ├── node_modules
+│   │       │   ├── agent-base
+│   │       │   │   └── test
+│   │       │   ├── debug
+│   │       │   │   └── src
+│   │       │   ├── glob
+│   │       │   ├── https-proxy-agent
+│   │       │   └── rimraf
+│   │       ├── python
+│   │       ├── scripts
+│   │       └── src
+│   │           ├── io
+│   │           ├── kernels
+│   │           └── proto
+│   ├── @tootallnate
+│   │   └── once
+│   │       └── dist
+│   ├── @tybys
+│   │   └── wasm-util
+│   │       ├── dist
+│   │       └── lib
+│   │           ├── cjs
+│   │           │   └── wasi
+│   │           └── mjs
+│   │               └── wasi
+│   ├── @types
+│   │   ├── caseless
+│   │   ├── debug
+│   │   ├── estree
+│   │   ├── estree-jsx
+│   │   ├── hast
+│   │   ├── json-schema
+│   │   ├── json5
+│   │   ├── long
+│   │   ├── mdast
+│   │   ├── ms
+│   │   ├── node
+│   │   │   ├── assert
+│   │   │   ├── compatibility
+│   │   │   ├── dns
+│   │   │   ├── fs
+│   │   │   ├── readline
+│   │   │   ├── stream
+│   │   │   ├── timers
+│   │   │   ├── ts5.6
+│   │   │   └── web-globals
+│   │   ├── node-fetch
+│   │   ├── offscreencanvas
+│   │   ├── phoenix
+│   │   ├── react
+│   │   │   └── ts5.0
+│   │   ├── react-dom
+│   │   │   └── test-utils
+│   │   ├── request
+│   │   │   └── node_modules
+│   │   │       └── form-data
+│   │   │           └── lib
+│   │   ├── seedrandom
+│   │   ├── tough-cookie
+│   │   ├── unist
+│   │   └── ws
+│   ├── @typescript-eslint
+│   │   ├── eslint-plugin
+│   │   │   ├── dist
+│   │   │   │   ├── configs
+│   │   │   │   │   ├── eslintrc
+│   │   │   │   │   └── flat
+│   │   │   │   ├── rules
+│   │   │   │   │   ├── enum-utils
+│   │   │   │   │   ├── naming-convention-utils
+│   │   │   │   │   └── prefer-optional-chain-utils
+│   │   │   │   └── util
+│   │   │   │       └── class-scope-analyzer
+│   │   │   └── node_modules
+│   │   │       └── ignore
+│   │   ├── parser
+│   │   │   └── dist
+│   │   ├── project-service
+│   │   │   └── dist
+│   │   ├── scope-manager
+│   │   │   └── dist
+│   │   │       ├── definition
+│   │   │       ├── lib
+│   │   │       ├── referencer
+│   │   │       ├── scope
+│   │   │       └── variable
+│   │   ├── tsconfig-utils
+│   │   │   └── dist
+│   │   ├── type-utils
+│   │   │   └── dist
+│   │   │       └── typeOrValueSpecifiers
+│   │   ├── types
+│   │   │   └── dist
+│   │   │       └── generated
+│   │   ├── typescript-estree
+│   │   │   ├── dist
+│   │   │   │   ├── create-program
+│   │   │   │   ├── jsx
+│   │   │   │   ├── parseSettings
+│   │   │   │   └── ts-estree
+│   │   │   └── node_modules
+│   │   │       ├── brace-expansion
+│   │   │       ├── fast-glob
+│   │   │       │   └── out
+│   │   │       │       ├── managers
+│   │   │       │       ├── providers
+│   │   │       │       │   ├── filters
+│   │   │       │       │   ├── matchers
+│   │   │       │       │   └── transformers
+│   │   │       │       ├── readers
+│   │   │       │       ├── types
+│   │   │       │       └── utils
+│   │   │       ├── glob-parent
+│   │   │       ├── minimatch
+│   │   │       │   └── dist
+│   │   │       │       ├── commonjs
+│   │   │       │       └── esm
+│   │   │       └── semver
+│   │   │           ├── bin
+│   │   │           ├── classes
+│   │   │           ├── functions
+│   │   │           ├── internal
+│   │   │           └── ranges
+│   │   ├── utils
+│   │   │   └── dist
+│   │   │       ├── ast-utils
+│   │   │       │   └── eslint-utils
+│   │   │       ├── eslint-utils
+│   │   │       ├── ts-eslint
+│   │   │       │   └── eslint
+│   │   │       └── ts-utils
+│   │   └── visitor-keys
+│   │       └── dist
+│   ├── @ungap
+│   │   └── structured-clone
+│   │       ├── cjs
+│   │       └── esm
+│   ├── @unrs
+│   │   └── resolver-binding-darwin-x64
+│   ├── @webgpu
+│   │   └── types
+│   │       └── dist
+│   ├── abbrev
+│   ├── abort-controller
+│   │   └── dist
+│   ├── acorn
+│   │   ├── bin
+│   │   └── dist
+│   ├── acorn-jsx
+│   ├── adm-zip
+│   │   ├── headers
+│   │   ├── methods
+│   │   └── util
+│   ├── agent-base
+│   │   ├── dist
+│   │   │   └── src
+│   │   └── src
+│   ├── ajv
+│   │   ├── dist
+│   │   ├── lib
+│   │   │   ├── compile
+│   │   │   ├── dot
+│   │   │   ├── dotjs
+│   │   │   └── refs
+│   │   └── scripts
+│   ├── ansi-regex
+│   ├── ansi-styles
+│   ├── aproba
+│   ├── are-we-there-yet
+│   │   └── lib
+│   ├── argparse
+│   │   └── lib
+│   ├── aria-hidden
+│   │   └── dist
+│   │       ├── es2015
+│   │       ├── es2019
+│   │       └── es5
+│   ├── aria-query
+│   │   └── lib
+│   │       ├── etc
+│   │       │   └── roles
+│   │       │       ├── abstract
+│   │       │       ├── dpub
+│   │       │       ├── graphics
+│   │       │       └── literal
+│   │       └── util
+│   ├── array-buffer-byte-length
+│   │   └── test
+│   ├── array-includes
+│   │   └── test
+│   ├── array.prototype.findlast
+│   │   └── test
+│   ├── array.prototype.findlastindex
+│   │   └── test
+│   ├── array.prototype.flat
+│   │   └── test
+│   ├── array.prototype.flatmap
+│   │   └── test
+│   ├── array.prototype.tosorted
+│   │   └── test
+│   ├── arraybuffer.prototype.slice
+│   │   └── test
+│   ├── arrify
+│   ├── ast-types-flow
+│   │   └── lib
+│   ├── async-function
+│   │   └── test
+│   ├── async-retry
+│   │   └── lib
+│   ├── asynckit
+│   │   └── lib
+│   ├── available-typed-arrays
+│   │   └── test
+│   ├── axe-core
+│   │   └── locales
+│   ├── axobject-query
+│   │   └── lib
+│   │       ├── etc
+│   │       │   └── objects
+│   │       └── util
+│   ├── bail
+│   ├── balanced-match
+│   ├── base64-js
+│   ├── baseline-browser-mapping
+│   │   └── dist
+│   ├── bignumber.js
+│   │   └── doc
+│   ├── bl
+│   │   └── test
+│   ├── bmp-js
+│   │   ├── lib
+│   │   └── test
+│   ├── brace-expansion
+│   ├── braces
+│   │   └── lib
+│   ├── browserslist
+│   ├── buffer
+│   ├── buffer-equal-constant-time
+│   ├── buffer-from
+│   ├── call-bind
+│   │   └── test
+│   ├── call-bind-apply-helpers
+│   │   └── test
+│   ├── call-bound
+│   │   └── test
+│   ├── callsites
+│   ├── caniuse-lite
+│   │   ├── data
+│   │   │   ├── features
+│   │   │   └── regions
+│   │   └── dist
+│   │       ├── lib
+│   │       └── unpacker
+│   ├── canvas
+│   │   ├── build
+│   │   │   └── Release
+│   │   ├── lib
+│   │   ├── src
+│   │   │   ├── backend
+│   │   │   └── bmp
+│   │   └── util
+│   ├── caseless
+│   ├── ccount
+│   ├── chalk
+│   │   └── source
+│   ├── character-entities
+│   ├── character-entities-html4
+│   ├── character-entities-legacy
+│   ├── character-reference-invalid
+│   ├── chownr
+│   ├── class-variance-authority
+│   │   └── dist
+│   ├── client-only
+│   ├── cliui
+│   │   ├── build
+│   │   │   └── lib
+│   │   └── node_modules
+│   │       ├── ansi-regex
+│   │       ├── emoji-regex
+│   │       │   └── es2015
+│   │       ├── string-width
+│   │       ├── strip-ansi
+│   │       └── wrap-ansi
+│   ├── clsx
+│   │   └── dist
+│   ├── cmdk
+│   │   └── dist
+│   ├── color-convert
+│   ├── color-name
+│   ├── color-support
+│   ├── combined-stream
+│   │   └── lib
+│   ├── comma-separated-tokens
+│   ├── concat-map
+│   │   ├── example
+│   │   └── test
+│   ├── concat-stream
+│   ├── console-control-strings
+│   ├── convert-source-map
+│   ├── core-js
+│   │   ├── actual
+│   │   │   ├── array
+│   │   │   │   └── virtual
+│   │   │   ├── array-buffer
+│   │   │   ├── async-iterator
+│   │   │   ├── data-view
+│   │   │   ├── date
+│   │   │   ├── disposable-stack
+│   │   │   ├── dom-collections
+│   │   │   ├── dom-exception
+│   │   │   ├── error
+│   │   │   ├── function
+│   │   │   │   └── virtual
+│   │   │   ├── instance
+│   │   │   ├── iterator
+│   │   │   ├── json
+│   │   │   ├── map
+│   │   │   ├── math
+│   │   │   ├── number
+│   │   │   │   └── virtual
+│   │   │   ├── object
+│   │   │   ├── promise
+│   │   │   ├── reflect
+│   │   │   ├── regexp
+│   │   │   ├── set
+│   │   │   ├── string
+│   │   │   │   └── virtual
+│   │   │   ├── symbol
+│   │   │   ├── typed-array
+│   │   │   ├── url
+│   │   │   ├── url-search-params
+│   │   │   ├── weak-map
+│   │   │   └── weak-set
+│   │   ├── es
+│   │   │   ├── array
+│   │   │   │   └── virtual
+│   │   │   ├── array-buffer
+│   │   │   ├── data-view
+│   │   │   ├── date
+│   │   │   ├── error
+│   │   │   ├── function
+│   │   │   │   └── virtual
+│   │   │   ├── instance
+│   │   │   ├── json
+│   │   │   ├── map
+│   │   │   ├── math
+│   │   │   ├── number
+│   │   │   │   └── virtual
+│   │   │   ├── object
+│   │   │   ├── promise
+│   │   │   ├── reflect
+│   │   │   ├── regexp
+│   │   │   ├── set
+│   │   │   ├── string
+│   │   │   │   └── virtual
+│   │   │   ├── symbol
+│   │   │   ├── typed-array
+│   │   │   ├── weak-map
+│   │   │   └── weak-set
+│   │   ├── features
+│   │   │   ├── array
+│   │   │   │   └── virtual
+│   │   │   ├── array-buffer
+│   │   │   ├── async-disposable-stack
+│   │   │   ├── async-iterator
+│   │   │   ├── bigint
+│   │   │   ├── data-view
+│   │   │   ├── date
+│   │   │   ├── disposable-stack
+│   │   │   ├── dom-collections
+│   │   │   ├── dom-exception
+│   │   │   ├── error
+│   │   │   ├── function
+│   │   │   │   └── virtual
+│   │   │   ├── instance
+│   │   │   ├── iterator
+│   │   │   ├── json
+│   │   │   ├── map
+│   │   │   ├── math
+│   │   │   ├── number
+│   │   │   │   └── virtual
+│   │   │   ├── object
+│   │   │   ├── observable
+│   │   │   ├── promise
+│   │   │   ├── reflect
+│   │   │   ├── regexp
+│   │   │   ├── set
+│   │   │   ├── string
+│   │   │   │   └── virtual
+│   │   │   ├── symbol
+│   │   │   ├── typed-array
+│   │   │   ├── url
+│   │   │   ├── url-search-params
+│   │   │   ├── weak-map
+│   │   │   └── weak-set
+│   │   ├── full
+│   │   │   ├── array
+│   │   │   │   └── virtual
+│   │   │   ├── array-buffer
+│   │   │   ├── async-disposable-stack
+│   │   │   ├── async-iterator
+│   │   │   ├── bigint
+│   │   │   ├── data-view
+│   │   │   ├── date
+│   │   │   ├── disposable-stack
+│   │   │   ├── dom-collections
+│   │   │   ├── dom-exception
+│   │   │   ├── error
+│   │   │   ├── function
+│   │   │   │   └── virtual
+│   │   │   ├── instance
+│   │   │   ├── iterator
+│   │   │   ├── json
+│   │   │   ├── map
+│   │   │   ├── math
+│   │   │   ├── number
+│   │   │   │   └── virtual
+│   │   │   ├── object
+│   │   │   ├── observable
+│   │   │   ├── promise
+│   │   │   ├── reflect
+│   │   │   ├── regexp
+│   │   │   ├── set
+│   │   │   ├── string
+│   │   │   │   └── virtual
+│   │   │   ├── symbol
+│   │   │   ├── typed-array
+│   │   │   ├── url
+│   │   │   ├── url-search-params
+│   │   │   ├── weak-map
+│   │   │   └── weak-set
+│   │   ├── internals
+│   │   ├── modules
+│   │   ├── proposals
+│   │   ├── stable
+│   │   │   ├── array
+│   │   │   │   └── virtual
+│   │   │   ├── array-buffer
+│   │   │   ├── data-view
+│   │   │   ├── date
+│   │   │   ├── dom-collections
+│   │   │   ├── dom-exception
+│   │   │   ├── error
+│   │   │   ├── function
+│   │   │   │   └── virtual
+│   │   │   ├── instance
+│   │   │   ├── json
+│   │   │   ├── map
+│   │   │   ├── math
+│   │   │   ├── number
+│   │   │   │   └── virtual
+│   │   │   ├── object
+│   │   │   ├── promise
+│   │   │   ├── reflect
+│   │   │   ├── regexp
+│   │   │   ├── set
+│   │   │   ├── string
+│   │   │   │   └── virtual
+│   │   │   ├── symbol
+│   │   │   ├── typed-array
+│   │   │   ├── url
+│   │   │   ├── url-search-params
+│   │   │   ├── weak-map
+│   │   │   └── weak-set
+│   │   ├── stage
+│   │   └── web
+│   ├── cross-spawn
+│   │   └── lib
+│   │       └── util
+│   ├── csstype
+│   ├── damerau-levenshtein
+│   │   ├── scripts
+│   │   └── test
+│   ├── data-uri-to-buffer
+│   │   ├── dist
+│   │   └── src
+│   ├── data-view-buffer
+│   │   └── test
+│   ├── data-view-byte-length
+│   │   └── test
+│   ├── data-view-byte-offset
+│   │   └── test
+│   ├── debug
+│   │   └── src
+│   ├── decode-named-character-reference
+│   ├── decompress-response
+│   ├── deep-extend
+│   │   └── lib
+│   ├── deep-is
+│   │   ├── example
+│   │   └── test
+│   ├── define-data-property
+│   │   └── test
+│   ├── define-properties
+│   ├── delayed-stream
+│   │   └── lib
+│   ├── delegates
+│   │   └── test
+│   ├── dequal
+│   │   ├── dist
+│   │   └── lite
+│   ├── detect-libc
+│   │   └── lib
+│   ├── detect-node-es
+│   │   ├── es5
+│   │   └── esm
+│   ├── devlop
+│   │   └── lib
+│   ├── doctrine
+│   │   └── lib
+│   ├── dotenv
+│   │   └── lib
+│   ├── dunder-proto
+│   │   └── test
+│   ├── duplexify
+│   ├── eastasianwidth
+│   ├── ecdsa-sig-formatter
+│   │   └── src
+│   ├── electron-to-chromium
+│   ├── emoji-regex
+│   │   └── es2015
+│   ├── end-of-stream
+│   ├── enhanced-resolve
+│   │   └── lib
+│   │       └── util
+│   ├── entities
+│   │   ├── dist
+│   │   │   ├── commonjs
+│   │   │   │   └── generated
+│   │   │   └── esm
+│   │   │       └── generated
+│   │   └── src
+│   │       └── generated
+│   ├── env-paths
+│   ├── es-abstract
+│   │   ├── 2015
+│   │   │   └── tables
+│   │   ├── 2016
+│   │   │   └── tables
+│   │   ├── 2017
+│   │   │   └── tables
+│   │   ├── 2018
+│   │   │   └── tables
+│   │   ├── 2019
+│   │   │   └── tables
+│   │   ├── 2020
+│   │   │   ├── BigInt
+│   │   │   ├── Number
+│   │   │   └── tables
+│   │   ├── 2021
+│   │   │   ├── BigInt
+│   │   │   ├── Number
+│   │   │   └── tables
+│   │   ├── 2022
+│   │   │   ├── BigInt
+│   │   │   ├── Number
+│   │   │   └── tables
+│   │   ├── 2023
+│   │   │   ├── BigInt
+│   │   │   ├── Number
+│   │   │   └── tables
+│   │   ├── 2024
+│   │   │   ├── BigInt
+│   │   │   ├── Number
+│   │   │   └── tables
+│   │   ├── 2025
+│   │   │   ├── BigInt
+│   │   │   ├── Number
+│   │   │   └── tables
+│   │   ├── 5
+│   │   ├── helpers
+│   │   │   └── records
+│   │   └── operations
+│   ├── es-define-property
+│   │   └── test
+│   ├── es-errors
+│   │   └── test
+│   ├── es-iterator-helpers
+│   │   ├── Iterator
+│   │   ├── Iterator.concat
+│   │   ├── Iterator.from
+│   │   ├── Iterator.prototype
+│   │   ├── Iterator.prototype.constructor
+│   │   ├── Iterator.prototype.drop
+│   │   ├── Iterator.prototype.every
+│   │   ├── Iterator.prototype.filter
+│   │   ├── Iterator.prototype.find
+│   │   ├── Iterator.prototype.flatMap
+│   │   ├── Iterator.prototype.forEach
+│   │   ├── Iterator.prototype.map
+│   │   ├── Iterator.prototype.reduce
+│   │   ├── Iterator.prototype.some
+│   │   ├── Iterator.prototype.take
+│   │   ├── Iterator.prototype.toArray
+│   │   ├── Iterator.zip
+│   │   ├── Iterator.zipKeyed
+│   │   ├── IteratorHelperPrototype
+│   │   ├── WrapForValidIteratorPrototype
+│   │   ├── aos
+│   │   └── test
+│   │       └── helpers
+│   ├── es-object-atoms
+│   │   └── test
+│   ├── es-set-tostringtag
+│   │   └── test
+│   ├── es-shim-unscopables
+│   │   └── test
+│   ├── es-to-primitive
+│   │   ├── helpers
+│   │   └── test
+│   ├── es6-promise
+│   │   ├── dist
+│   │   └── lib
+│   │       └── es6-promise
+│   │           └── promise
+│   ├── es6-promisify
+│   │   └── dist
+│   ├── escalade
+│   │   ├── dist
+│   │   └── sync
+│   ├── escape-string-regexp
+│   ├── eslint
+│   │   ├── bin
+│   │   ├── conf
+│   │   ├── lib
+│   │   │   ├── cli-engine
+│   │   │   │   └── formatters
+│   │   │   ├── config
+│   │   │   ├── eslint
+│   │   │   ├── languages
+│   │   │   │   └── js
+│   │   │   │       └── source-code
+│   │   │   │           └── token-store
+│   │   │   ├── linter
+│   │   │   │   └── code-path-analysis
+│   │   │   ├── rule-tester
+│   │   │   ├── rules
+│   │   │   │   └── utils
+│   │   │   │       └── unicode
+│   │   │   ├── services
+│   │   │   ├── shared
+│   │   │   └── types
+│   │   └── messages
+│   ├── eslint-config-next
+│   │   ├── dist
+│   │   │   └── src
+│   │   └── node_modules
+│   │       └── globals
+│   ├── eslint-import-resolver-node
+│   │   └── node_modules
+│   │       └── debug
+│   │           └── src
+│   ├── eslint-import-resolver-typescript
+│   │   └── lib
+│   ├── eslint-module-utils
+│   │   └── node_modules
+│   │       └── debug
+│   │           └── src
+│   ├── eslint-plugin-import
+│   │   ├── config
+│   │   │   └── flat
+│   │   ├── docs
+│   │   │   └── rules
+│   │   ├── lib
+│   │   │   ├── core
+│   │   │   ├── exportMap
+│   │   │   └── rules
+│   │   ├── memo-parser
+│   │   └── node_modules
+│   │       └── debug
+│   │           └── src
+│   ├── eslint-plugin-jsx-a11y
+│   │   ├── __mocks__
+│   │   ├── __tests__
+│   │   │   ├── __util__
+│   │   │   │   └── helpers
+│   │   │   └── src
+│   │   │       ├── rules
+│   │   │       └── util
+│   │   │           └── implicitRoles
+│   │   ├── docs
+│   │   │   └── rules
+│   │   └── lib
+│   │       ├── configs
+│   │       ├── rules
+│   │       └── util
+│   │           └── implicitRoles
+│   ├── eslint-plugin-react
+│   │   ├── configs
+│   │   ├── lib
+│   │   │   ├── rules
+│   │   │   └── util
+│   │   └── node_modules
+│   │       └── resolve
+│   │           ├── bin
+│   │           ├── example
+│   │           ├── lib
+│   │           └── test
+│   │               ├── dotdot
+│   │               │   └── abc
+│   │               ├── module_dir
+│   │               │   ├── xmodules
+│   │               │   │   └── aaa
+│   │               │   ├── ymodules
+│   │               │   │   └── aaa
+│   │               │   └── zmodules
+│   │               │       └── bbb
+│   │               ├── node_path
+│   │               │   ├── x
+│   │               │   │   ├── aaa
+│   │               │   │   └── ccc
+│   │               │   └── y
+│   │               │       ├── bbb
+│   │               │       └── ccc
+│   │               ├── pathfilter
+│   │               │   └── deep_ref
+│   │               ├── precedence
+│   │               │   ├── aaa
+│   │               │   └── bbb
+│   │               ├── resolver
+│   │               │   ├── baz
+│   │               │   ├── browser_field
+│   │               │   ├── dot_main
+│   │               │   ├── dot_slash_main
+│   │               │   ├── empty_main
+│   │               │   ├── false_main
+│   │               │   ├── incorrect_main
+│   │               │   ├── invalid_main
+│   │               │   ├── missing_index
+│   │               │   ├── missing_main
+│   │               │   ├── multirepo
+│   │               │   │   └── packages
+│   │               │   ├── nested_symlinks
+│   │               │   │   └── mylib
+│   │               │   ├── null_main
+│   │               │   ├── other_path
+│   │               │   │   └── lib
+│   │               │   ├── quux
+│   │               │   │   └── foo
+│   │               │   ├── same_names
+│   │               │   │   └── foo
+│   │               │   ├── symlinked
+│   │               │   │   ├── _
+│   │               │   │   └── package
+│   │               │   └── without_basedir
+│   │               └── shadowed_core
+│   │                   └── node_modules
+│   │                       └── util
+│   ├── eslint-plugin-react-hooks
+│   │   └── cjs
+│   ├── eslint-scope
+│   │   ├── dist
+│   │   └── lib
+│   ├── eslint-visitor-keys
+│   │   ├── dist
+│   │   └── lib
+│   ├── espree
+│   │   ├── dist
+│   │   └── lib
+│   ├── esquery
+│   │   └── dist
+│   ├── esrecurse
+│   ├── estraverse
+│   ├── estree-util-is-identifier-name
+│   │   └── lib
+│   ├── esutils
+│   │   └── lib
+│   ├── event-target-shim
+│   │   └── dist
+│   ├── expand-template
+│   ├── extend
+│   ├── fast-deep-equal
+│   │   └── es6
+│   ├── fast-glob
+│   │   ├── node_modules
+│   │   │   └── glob-parent
+│   │   └── out
+│   │       ├── managers
+│   │       ├── providers
+│   │       │   ├── filters
+│   │       │   ├── matchers
+│   │       │   └── transformers
+│   │       ├── readers
+│   │       ├── types
+│   │       └── utils
+│   ├── fast-json-stable-stringify
+│   │   ├── benchmark
+│   │   ├── example
+│   │   └── test
+│   ├── fast-levenshtein
+│   ├── fast-xml-parser
+│   │   └── src
+│   │       ├── cli
+│   │       ├── v5
+│   │       │   ├── OutputBuilders
+│   │       │   ├── inputSource
+│   │       │   └── valueParsers
+│   │       ├── v6
+│   │       │   ├── OutputBuilders
+│   │       │   ├── inputSource
+│   │       │   └── valueParsers
+│   │       ├── xmlbuilder
+│   │       └── xmlparser
+│   ├── fastq
+│   │   └── test
+│   ├── fetch-blob
+│   ├── ffmpeg-static
+│   │   └── types
+│   ├── file-entry-cache
+│   ├── fill-range
+│   ├── find-up
+│   ├── flat-cache
+│   │   └── src
+│   ├── flatted
+│   │   ├── cjs
+│   │   ├── esm
+│   │   ├── php
+│   │   ├── python
+│   │   └── types
+│   ├── for-each
+│   │   └── test
+│   ├── foreground-child
+│   │   └── dist
+│   │       ├── commonjs
+│   │       └── esm
+│   ├── form-data
+│   │   └── lib
+│   ├── formdata-polyfill
+│   ├── framer-motion
+│   │   ├── client
+│   │   ├── dist
+│   │   │   ├── cjs
+│   │   │   ├── es
+│   │   │   │   ├── animation
+│   │   │   │   │   ├── animate
+│   │   │   │   │   ├── animators
+│   │   │   │   │   │   └── waapi
+│   │   │   │   │   │       └── utils
+│   │   │   │   │   ├── hooks
+│   │   │   │   │   ├── interfaces
+│   │   │   │   │   ├── optimized-appear
+│   │   │   │   │   ├── sequence
+│   │   │   │   │   │   └── utils
+│   │   │   │   │   └── utils
+│   │   │   │   ├── components
+│   │   │   │   │   ├── AnimatePresence
+│   │   │   │   │   ├── LayoutGroup
+│   │   │   │   │   ├── LazyMotion
+│   │   │   │   │   ├── MotionConfig
+│   │   │   │   │   └── Reorder
+│   │   │   │   │       └── utils
+│   │   │   │   ├── context
+│   │   │   │   │   └── MotionContext
+│   │   │   │   ├── events
+│   │   │   │   ├── gestures
+│   │   │   │   │   ├── drag
+│   │   │   │   │   │   └── utils
+│   │   │   │   │   └── pan
+│   │   │   │   ├── motion
+│   │   │   │   │   ├── features
+│   │   │   │   │   │   ├── animation
+│   │   │   │   │   │   ├── layout
+│   │   │   │   │   │   └── viewport
+│   │   │   │   │   └── utils
+│   │   │   │   ├── projection
+│   │   │   │   │   ├── animation
+│   │   │   │   │   ├── geometry
+│   │   │   │   │   ├── node
+│   │   │   │   │   ├── shared
+│   │   │   │   │   ├── styles
+│   │   │   │   │   └── utils
+│   │   │   │   ├── render
+│   │   │   │   │   ├── components
+│   │   │   │   │   │   ├── m
+│   │   │   │   │   │   └── motion
+│   │   │   │   │   ├── dom
+│   │   │   │   │   │   ├── scroll
+│   │   │   │   │   │   │   ├── offsets
+│   │   │   │   │   │   │   └── utils
+│   │   │   │   │   │   ├── utils
+│   │   │   │   │   │   └── viewport
+│   │   │   │   │   ├── html
+│   │   │   │   │   │   └── utils
+│   │   │   │   │   ├── object
+│   │   │   │   │   ├── svg
+│   │   │   │   │   │   └── utils
+│   │   │   │   │   └── utils
+│   │   │   │   ├── utils
+│   │   │   │   │   └── reduced-motion
+│   │   │   │   └── value
+│   │   │   │       ├── scroll
+│   │   │   │       ├── use-will-change
+│   │   │   │       └── utils
+│   │   │   └── types
+│   │   ├── dom
+│   │   │   └── mini
+│   │   ├── m
+│   │   └── mini
+│   ├── fs-constants
+│   ├── fs-minipass
+│   │   └── node_modules
+│   │       ├── minipass
+│   │       └── yallist
+│   ├── fs.realpath
+│   ├── function-bind
+│   │   └── test
+│   ├── function.prototype.name
+│   │   ├── helpers
+│   │   └── test
+│   ├── functions-have-names
+│   │   └── test
+│   ├── gauge
+│   │   └── node_modules
+│   │       ├── ansi-regex
+│   │       ├── emoji-regex
+│   │       │   └── es2015
+│   │       ├── signal-exit
+│   │       ├── string-width
+│   │       └── strip-ansi
+│   ├── gaxios
+│   │   ├── build
+│   │   │   ├── cjs
+│   │   │   │   ├── browser-test
+│   │   │   │   ├── src
+│   │   │   │   ├── system-test
+│   │   │   │   └── test
+│   │   │   └── esm
+│   │   │       ├── browser-test
+│   │   │       ├── src
+│   │   │       ├── system-test
+│   │   │       └── test
+│   │   └── node_modules
+│   │       ├── agent-base
+│   │       │   └── dist
+│   │       └── https-proxy-agent
+│   │           └── dist
+│   ├── gcp-metadata
+│   │   └── build
+│   │       └── src
+│   ├── generator-function
+│   │   └── test
+│   ├── gensync
+│   │   └── test
+│   ├── get-caller-file
+│   ├── get-intrinsic
+│   │   └── test
+│   ├── get-nonce
+│   │   └── dist
+│   │       ├── es2015
+│   │       └── es5
+│   ├── get-proto
+│   │   └── test
+│   ├── get-symbol-description
+│   │   └── test
+│   ├── get-tsconfig
+│   │   └── dist
+│   ├── github-from-package
+│   │   ├── example
+│   │   └── test
+│   ├── glob
+│   │   ├── dist
+│   │   │   ├── commonjs
+│   │   │   └── esm
+│   │   └── node_modules
+│   │       ├── brace-expansion
+│   │       └── minimatch
+│   │           └── dist
+│   │               ├── commonjs
+│   │               └── esm
+│   ├── glob-parent
+│   ├── globals
+│   ├── globalthis
+│   │   └── test
+│   ├── google-auth-library
+│   │   └── build
+│   │       └── src
+│   │           ├── auth
+│   │           └── crypto
+│   │               ├── browser
+│   │               └── node
+│   ├── google-gax
+│   │   └── build
+│   │       ├── protos
+│   │       │   └── google
+│   │       │       ├── api
+│   │       │       │   ├── apikeys
+│   │       │       │   │   └── v2
+│   │       │       │   ├── cloudquotas
+│   │       │       │   │   ├── v1
+│   │       │       │   │   └── v1beta
+│   │       │       │   ├── expr
+│   │       │       │   │   ├── conformance
+│   │       │       │   │   ├── v1alpha1
+│   │       │       │   │   └── v1beta1
+│   │       │       │   ├── servicecontrol
+│   │       │       │   │   ├── v1
+│   │       │       │   │   └── v2
+│   │       │       │   ├── servicemanagement
+│   │       │       │   │   └── v1
+│   │       │       │   └── serviceusage
+│   │       │       │       ├── v1
+│   │       │       │       └── v1beta1
+│   │       │       ├── cloud
+│   │       │       │   └── location
+│   │       │       ├── iam
+│   │       │       │   └── v1
+│   │       │       │       └── logging
+│   │       │       ├── logging
+│   │       │       │   └── type
+│   │       │       ├── longrunning
+│   │       │       ├── monitoring
+│   │       │       │   └── v3
+│   │       │       ├── protobuf
+│   │       │       │   ├── bridge
+│   │       │       │   ├── compiler
+│   │       │       │   │   └── ruby
+│   │       │       │   └── util
+│   │       │       ├── rpc
+│   │       │       │   └── context
+│   │       │       └── type
+│   │       └── src
+│   │           ├── bundlingCalls
+│   │           ├── longRunningCalls
+│   │           ├── normalCalls
+│   │           ├── paginationCalls
+│   │           └── streamingCalls
+│   ├── google-logging-utils
+│   │   └── build
+│   │       └── src
+│   ├── google-protobuf
+│   │   └── google
+│   │       └── protobuf
+│   │           └── compiler
+│   ├── googleapis
+│   │   └── build
+│   │       └── src
+│   │           ├── apis
+│   │           │   ├── abusiveexperiencereport
+│   │           │   ├── acceleratedmobilepageurl
+│   │           │   ├── accessapproval
+│   │           │   ├── accesscontextmanager
+│   │           │   ├── acmedns
+│   │           │   ├── addressvalidation
+│   │           │   ├── adexchangebuyer
+│   │           │   ├── adexchangebuyer2
+│   │           │   ├── adexperiencereport
+│   │           │   ├── admin
+│   │           │   ├── admob
+│   │           │   ├── adsense
+│   │           │   ├── adsensehost
+│   │           │   ├── adsenseplatform
+│   │           │   ├── advisorynotifications
+│   │           │   ├── aiplatform
+│   │           │   ├── airquality
+│   │           │   ├── alertcenter
+│   │           │   ├── alloydb
+│   │           │   ├── analytics
+│   │           │   ├── analyticsadmin
+│   │           │   ├── analyticsdata
+│   │           │   ├── analyticshub
+│   │           │   ├── analyticsreporting
+│   │           │   ├── androiddeviceprovisioning
+│   │           │   ├── androidenterprise
+│   │           │   ├── androidmanagement
+│   │           │   ├── androidpublisher
+│   │           │   ├── apigateway
+│   │           │   ├── apigeeregistry
+│   │           │   ├── apihub
+│   │           │   ├── apikeys
+│   │           │   ├── apim
+│   │           │   ├── appengine
+│   │           │   ├── apphub
+│   │           │   ├── appsactivity
+│   │           │   ├── area120tables
+│   │           │   ├── areainsights
+│   │           │   ├── artifactregistry
+│   │           │   ├── assuredworkloads
+│   │           │   ├── authorizedbuyersmarketplace
+│   │           │   ├── backupdr
+│   │           │   ├── baremetalsolution
+│   │           │   ├── batch
+│   │           │   ├── beyondcorp
+│   │           │   ├── biglake
+│   │           │   ├── bigquery
+│   │           │   ├── bigqueryconnection
+│   │           │   ├── bigquerydatapolicy
+│   │           │   ├── bigquerydatatransfer
+│   │           │   ├── bigqueryreservation
+│   │           │   ├── bigtableadmin
+│   │           │   ├── billingbudgets
+│   │           │   ├── binaryauthorization
+│   │           │   ├── blockchainnodeengine
+│   │           │   ├── blogger
+│   │           │   ├── books
+│   │           │   ├── businessprofileperformance
+│   │           │   ├── calendar
+│   │           │   ├── certificatemanager
+│   │           │   ├── chat
+│   │           │   ├── checks
+│   │           │   ├── chromemanagement
+│   │           │   ├── chromepolicy
+│   │           │   ├── chromeuxreport
+│   │           │   ├── chromewebstore
+│   │           │   ├── civicinfo
+│   │           │   ├── classroom
+│   │           │   ├── cloudasset
+│   │           │   ├── cloudbilling
+│   │           │   ├── cloudbuild
+│   │           │   ├── cloudchannel
+│   │           │   ├── cloudcommerceprocurement
+│   │           │   ├── cloudcontrolspartner
+│   │           │   ├── clouddebugger
+│   │           │   ├── clouddeploy
+│   │           │   ├── clouderrorreporting
+│   │           │   ├── cloudfunctions
+│   │           │   ├── cloudidentity
+│   │           │   ├── cloudiot
+│   │           │   ├── cloudkms
+│   │           │   ├── cloudlocationfinder
+│   │           │   ├── cloudprofiler
+│   │           │   ├── cloudresourcemanager
+│   │           │   ├── cloudscheduler
+│   │           │   ├── cloudsearch
+│   │           │   ├── cloudshell
+│   │           │   ├── cloudsupport
+│   │           │   ├── cloudtasks
+│   │           │   ├── cloudtrace
+│   │           │   ├── composer
+│   │           │   ├── compute
+│   │           │   ├── config
+│   │           │   ├── connectors
+│   │           │   ├── contactcenteraiplatform
+│   │           │   ├── contactcenterinsights
+│   │           │   ├── container
+│   │           │   ├── containeranalysis
+│   │           │   ├── content
+│   │           │   ├── contentwarehouse
+│   │           │   ├── css
+│   │           │   ├── customsearch
+│   │           │   ├── datacatalog
+│   │           │   ├── dataflow
+│   │           │   ├── dataform
+│   │           │   ├── datafusion
+│   │           │   ├── datalabeling
+│   │           │   ├── datalineage
+│   │           │   ├── datamanager
+│   │           │   ├── datamigration
+│   │           │   ├── datapipelines
+│   │           │   ├── dataplex
+│   │           │   ├── dataportability
+│   │           │   ├── dataproc
+│   │           │   ├── datastore
+│   │           │   ├── datastream
+│   │           │   ├── deploymentmanager
+│   │           │   ├── developerconnect
+│   │           │   ├── dfareporting
+│   │           │   ├── dialogflow
+│   │           │   ├── digitalassetlinks
+│   │           │   ├── discovery
+│   │           │   ├── discoveryengine
+│   │           │   ├── displayvideo
+│   │           │   ├── dlp
+│   │           │   ├── dns
+│   │           │   ├── docs
+│   │           │   ├── documentai
+│   │           │   ├── domains
+│   │           │   ├── domainsrdap
+│   │           │   ├── doubleclickbidmanager
+│   │           │   ├── doubleclicksearch
+│   │           │   ├── drive
+│   │           │   ├── driveactivity
+│   │           │   ├── drivelabels
+│   │           │   ├── essentialcontacts
+│   │           │   ├── eventarc
+│   │           │   ├── factchecktools
+│   │           │   ├── fcm
+│   │           │   ├── fcmdata
+│   │           │   ├── file
+│   │           │   ├── firebase
+│   │           │   ├── firebaseappcheck
+│   │           │   ├── firebaseappdistribution
+│   │           │   ├── firebaseapphosting
+│   │           │   ├── firebasedatabase
+│   │           │   ├── firebasedataconnect
+│   │           │   ├── firebasedynamiclinks
+│   │           │   ├── firebasehosting
+│   │           │   ├── firebaseml
+│   │           │   ├── firebaserules
+│   │           │   ├── firebasestorage
+│   │           │   ├── firestore
+│   │           │   ├── fitness
+│   │           │   ├── forms
+│   │           │   ├── games
+│   │           │   ├── gamesConfiguration
+│   │           │   ├── gamesManagement
+│   │           │   ├── gameservices
+│   │           │   ├── genomics
+│   │           │   ├── gkebackup
+│   │           │   ├── gkehub
+│   │           │   ├── gkeonprem
+│   │           │   ├── gmail
+│   │           │   ├── gmailpostmastertools
+│   │           │   ├── groupsmigration
+│   │           │   ├── groupssettings
+│   │           │   ├── healthcare
+│   │           │   ├── homegraph
+│   │           │   ├── iam
+│   │           │   ├── iamcredentials
+│   │           │   ├── iap
+│   │           │   ├── ideahub
+│   │           │   ├── identitytoolkit
+│   │           │   ├── ids
+│   │           │   ├── indexing
+│   │           │   ├── integrations
+│   │           │   ├── jobs
+│   │           │   ├── keep
+│   │           │   ├── kgsearch
+│   │           │   ├── kmsinventory
+│   │           │   ├── language
+│   │           │   ├── libraryagent
+│   │           │   ├── licensing
+│   │           │   ├── lifesciences
+│   │           │   ├── localservices
+│   │           │   ├── logging
+│   │           │   ├── looker
+│   │           │   ├── managedidentities
+│   │           │   ├── managedkafka
+│   │           │   ├── manufacturers
+│   │           │   ├── marketingplatformadmin
+│   │           │   ├── meet
+│   │           │   ├── memcache
+│   │           │   ├── merchantapi
+│   │           │   ├── metastore
+│   │           │   ├── migrationcenter
+│   │           │   ├── ml
+│   │           │   ├── monitoring
+│   │           │   ├── mybusinessaccountmanagement
+│   │           │   ├── mybusinessbusinesscalls
+│   │           │   ├── mybusinessbusinessinformation
+│   │           │   ├── mybusinesslodging
+│   │           │   ├── mybusinessnotifications
+│   │           │   ├── mybusinessplaceactions
+│   │           │   ├── mybusinessqanda
+│   │           │   ├── mybusinessverifications
+│   │           │   ├── netapp
+│   │           │   ├── networkconnectivity
+│   │           │   ├── networkmanagement
+│   │           │   ├── networksecurity
+│   │           │   ├── networkservices
+│   │           │   ├── notebooks
+│   │           │   ├── oauth2
+│   │           │   ├── observability
+│   │           │   ├── ondemandscanning
+│   │           │   ├── oracledatabase
+│   │           │   ├── orgpolicy
+│   │           │   ├── osconfig
+│   │           │   ├── oslogin
+│   │           │   ├── pagespeedonline
+│   │           │   ├── parallelstore
+│   │           │   ├── parametermanager
+│   │           │   ├── paymentsresellersubscription
+│   │           │   ├── people
+│   │           │   ├── places
+│   │           │   ├── playablelocations
+│   │           │   ├── playcustomapp
+│   │           │   ├── playdeveloperreporting
+│   │           │   ├── playgrouping
+│   │           │   ├── playintegrity
+│   │           │   ├── plus
+│   │           │   ├── policyanalyzer
+│   │           │   ├── policysimulator
+│   │           │   ├── policytroubleshooter
+│   │           │   ├── pollen
+│   │           │   ├── poly
+│   │           │   ├── privateca
+│   │           │   ├── prod_tt_sasportal
+│   │           │   ├── publicca
+│   │           │   ├── pubsub
+│   │           │   ├── pubsublite
+│   │           │   ├── rapidmigrationassessment
+│   │           │   ├── readerrevenuesubscriptionlinking
+│   │           │   ├── realtimebidding
+│   │           │   ├── recaptchaenterprise
+│   │           │   ├── recommendationengine
+│   │           │   ├── recommender
+│   │           │   ├── redis
+│   │           │   ├── remotebuildexecution
+│   │           │   ├── reseller
+│   │           │   ├── resourcesettings
+│   │           │   ├── retail
+│   │           │   ├── run
+│   │           │   ├── runtimeconfig
+│   │           │   ├── saasservicemgmt
+│   │           │   ├── safebrowsing
+│   │           │   ├── sasportal
+│   │           │   ├── script
+│   │           │   ├── searchads360
+│   │           │   ├── searchconsole
+│   │           │   ├── secretmanager
+│   │           │   ├── securesourcemanager
+│   │           │   ├── securitycenter
+│   │           │   ├── securityposture
+│   │           │   ├── serviceconsumermanagement
+│   │           │   ├── servicecontrol
+│   │           │   ├── servicedirectory
+│   │           │   ├── servicemanagement
+│   │           │   ├── servicenetworking
+│   │           │   ├── serviceusage
+│   │           │   ├── sheets
+│   │           │   ├── siteVerification
+│   │           │   ├── slides
+│   │           │   ├── smartdevicemanagement
+│   │           │   ├── solar
+│   │           │   ├── sourcerepo
+│   │           │   ├── spanner
+│   │           │   ├── speech
+│   │           │   ├── sql
+│   │           │   ├── sqladmin
+│   │           │   ├── storage
+│   │           │   ├── storagebatchoperations
+│   │           │   ├── storagetransfer
+│   │           │   ├── streetviewpublish
+│   │           │   ├── sts
+│   │           │   ├── tagmanager
+│   │           │   ├── tasks
+│   │           │   ├── testing
+│   │           │   ├── texttospeech
+│   │           │   ├── toolresults
+│   │           │   ├── tpu
+│   │           │   ├── trafficdirector
+│   │           │   ├── transcoder
+│   │           │   ├── translate
+│   │           │   ├── travelimpactmodel
+│   │           │   ├── vault
+│   │           │   ├── vectortile
+│   │           │   ├── verifiedaccess
+│   │           │   ├── versionhistory
+│   │           │   ├── videointelligence
+│   │           │   ├── vision
+│   │           │   ├── vmmigration
+│   │           │   ├── vmwareengine
+│   │           │   ├── vpcaccess
+│   │           │   ├── walletobjects
+│   │           │   ├── webfonts
+│   │           │   ├── webmasters
+│   │           │   ├── webrisk
+│   │           │   ├── websecurityscanner
+│   │           │   ├── workflowexecutions
+│   │           │   ├── workflows
+│   │           │   ├── workloadmanager
+│   │           │   ├── workspaceevents
+│   │           │   ├── workstations
+│   │           │   ├── youtube
+│   │           │   ├── youtubeAnalytics
+│   │           │   └── youtubereporting
+│   │           └── generator
+│   ├── googleapis-common
+│   │   └── build
+│   │       └── src
+│   ├── gopd
+│   │   └── test
+│   ├── graceful-fs
+│   ├── graphemer
+│   │   └── lib
+│   ├── gtoken
+│   │   └── build
+│   │       ├── cjs
+│   │       │   └── src
+│   │       └── esm
+│   │           └── src
+│   ├── has-bigints
+│   │   └── test
+│   ├── has-flag
+│   ├── has-property-descriptors
+│   │   └── test
+│   ├── has-proto
+│   │   └── test
+│   ├── has-symbols
+│   │   └── test
+│   │       └── shams
+│   ├── has-tostringtag
+│   │   └── test
+│   │       └── shams
+│   ├── has-unicode
+│   ├── hasown
+│   ├── hast-util-from-parse5
+│   │   └── lib
+│   ├── hast-util-parse-selector
+│   │   └── lib
+│   ├── hast-util-raw
+│   │   └── lib
+│   ├── hast-util-to-jsx-runtime
+│   │   └── lib
+│   ├── hast-util-to-parse5
+│   │   ├── lib
+│   │   └── node_modules
+│   │       └── property-information
+│   │           └── lib
+│   │               └── util
+│   ├── hast-util-whitespace
+│   │   └── lib
+│   ├── hastscript
+│   │   └── lib
+│   ├── hermes-estree
+│   │   └── dist
+│   │       └── generated
+│   ├── hermes-parser
+│   │   └── dist
+│   │       ├── babel
+│   │       ├── estree
+│   │       ├── generated
+│   │       ├── transform
+│   │       ├── traverse
+│   │       └── utils
+│   ├── html-entities
+│   │   ├── dist
+│   │   │   ├── commonjs
+│   │   │   └── esm
+│   │   └── src
+│   ├── html-url-attributes
+│   │   └── lib
+│   ├── html-void-elements
+│   ├── http-proxy-agent
+│   │   └── dist
+│   ├── http-response-object
+│   │   ├── lib
+│   │   └── node_modules
+│   │       └── @types
+│   │           └── node
+│   │               └── ts3.6
+│   ├── https-proxy-agent
+│   │   └── dist
+│   ├── idb-keyval
+│   │   └── dist
+│   │       ├── src
+│   │       └── test
+│   │           ├── src
+│   │           └── test
+│   ├── ieee754
+│   ├── ignore
+│   ├── import-fresh
+│   ├── imurmurhash
+│   ├── inflight
+│   ├── inherits
+│   ├── ini
+│   ├── inline-style-parser
+│   │   ├── cjs
+│   │   ├── dist
+│   │   └── esm
+│   ├── internal-slot
+│   │   └── test
+│   ├── is-alphabetical
+│   ├── is-alphanumerical
+│   ├── is-array-buffer
+│   │   └── test
+│   ├── is-async-function
+│   │   └── test
+│   ├── is-bigint
+│   │   └── test
+│   ├── is-boolean-object
+│   │   └── test
+│   ├── is-bun-module
+│   │   ├── dist
+│   │   └── node_modules
+│   │       └── semver
+│   │           ├── bin
+│   │           ├── classes
+│   │           ├── functions
+│   │           ├── internal
+│   │           └── ranges
+│   ├── is-callable
+│   │   └── test
+│   ├── is-core-module
+│   │   └── test
+│   ├── is-data-view
+│   │   └── test
+│   ├── is-date-object
+│   │   └── test
+│   ├── is-decimal
+│   ├── is-extglob
+│   ├── is-finalizationregistry
+│   │   └── test
+│   ├── is-fullwidth-code-point
+│   ├── is-generator-function
+│   │   └── test
+│   ├── is-glob
+│   ├── is-hexadecimal
+│   ├── is-map
+│   │   └── test
+│   ├── is-negative-zero
+│   │   └── test
+│   ├── is-number
+│   ├── is-number-object
+│   │   └── test
+│   ├── is-plain-obj
+│   ├── is-regex
+│   │   └── test
+│   ├── is-set
+│   │   └── test
+│   ├── is-shared-array-buffer
+│   │   └── test
+│   ├── is-stream
+│   ├── is-string
+│   │   └── test
+│   ├── is-symbol
+│   │   └── test
+│   ├── is-typed-array
+│   │   └── test
+│   ├── is-url
+│   │   └── test
+│   ├── is-weakmap
+│   │   └── test
+│   ├── is-weakref
+│   │   └── test
+│   ├── is-weakset
+│   │   └── test
+│   ├── isarray
+│   ├── isexe
+│   │   └── test
+│   ├── iterator.prototype
+│   │   └── test
+│   ├── jackspeak
+│   │   └── dist
+│   │       ├── commonjs
+│   │       └── esm
+│   ├── jiti
+│   │   ├── dist
+│   │   └── lib
+│   ├── js-tokens
+│   ├── js-yaml
+│   │   ├── bin
+│   │   ├── dist
+│   │   └── lib
+│   │       ├── schema
+│   │       └── type
+│   ├── jsesc
+│   │   ├── bin
+│   │   └── man
+│   ├── json-bigint
+│   │   └── lib
+│   ├── json-buffer
+│   │   └── test
+│   ├── json-schema-traverse
+│   │   └── spec
+│   │       └── fixtures
+│   ├── json-stable-stringify-without-jsonify
+│   │   ├── example
+│   │   └── test
+│   ├── json5
+│   │   ├── dist
+│   │   └── lib
+│   ├── jsx-ast-utils
+│   │   ├── __tests__
+│   │   │   └── src
+│   │   ├── lib
+│   │   │   └── values
+│   │   │       └── expressions
+│   │   └── src
+│   │       └── values
+│   │           └── expressions
+│   ├── jwa
+│   ├── jws
+│   │   └── lib
+│   ├── keyv
+│   │   └── src
+│   ├── language-subtag-registry
+│   │   └── data
+│   │       └── json
+│   ├── language-tags
+│   │   └── lib
+│   ├── levn
+│   │   └── lib
+│   ├── lightningcss
+│   │   └── node
+│   ├── lightningcss-darwin-x64
+│   ├── locate-path
+│   ├── lodash.camelcase
+│   ├── lodash.merge
+│   ├── long
+│   │   └── umd
+│   ├── longest-streak
+│   ├── loose-envify
+│   ├── lru-cache
+│   ├── lucide-react
+│   │   └── dist
+│   │       ├── cjs
+│   │       ├── esm
+│   │       │   ├── icons
+│   │       │   └── shared
+│   │       │       └── src
+│   │       └── umd
+│   ├── m3u8stream
+│   │   └── dist
+│   ├── magic-string
+│   │   └── dist
+│   ├── make-dir
+│   ├── markdown-table
+│   ├── math-intrinsics
+│   │   ├── constants
+│   │   └── test
+│   ├── mdast-util-find-and-replace
+│   │   ├── lib
+│   │   └── node_modules
+│   │       └── escape-string-regexp
+│   ├── mdast-util-from-markdown
+│   │   ├── dev
+│   │   │   └── lib
+│   │   └── lib
+│   ├── mdast-util-gfm
+│   │   └── lib
+│   ├── mdast-util-gfm-autolink-literal
+│   │   └── lib
+│   ├── mdast-util-gfm-footnote
+│   │   └── lib
+│   ├── mdast-util-gfm-strikethrough
+│   │   └── lib
+│   ├── mdast-util-gfm-table
+│   │   └── lib
+│   ├── mdast-util-gfm-task-list-item
+│   │   └── lib
+│   ├── mdast-util-mdx-expression
+│   │   └── lib
+│   ├── mdast-util-mdx-jsx
+│   │   └── lib
+│   ├── mdast-util-mdxjs-esm
+│   │   └── lib
+│   ├── mdast-util-phrasing
+│   │   └── lib
+│   ├── mdast-util-to-hast
+│   │   └── lib
+│   │       └── handlers
+│   ├── mdast-util-to-markdown
+│   │   └── lib
+│   │       ├── handle
+│   │       └── util
+│   ├── mdast-util-to-string
+│   │   └── lib
+│   ├── merge2
+│   ├── micromark
+│   │   ├── dev
+│   │   │   └── lib
+│   │   │       └── initialize
+│   │   └── lib
+│   │       └── initialize
+│   ├── micromark-core-commonmark
+│   │   ├── dev
+│   │   │   └── lib
+│   │   └── lib
+│   ├── micromark-extension-gfm
+│   ├── micromark-extension-gfm-autolink-literal
+│   │   ├── dev
+│   │   │   └── lib
+│   │   └── lib
+│   ├── micromark-extension-gfm-footnote
+│   │   ├── dev
+│   │   │   └── lib
+│   │   └── lib
+│   ├── micromark-extension-gfm-strikethrough
+│   │   ├── dev
+│   │   │   └── lib
+│   │   └── lib
+│   ├── micromark-extension-gfm-table
+│   │   ├── dev
+│   │   │   └── lib
+│   │   └── lib
+│   ├── micromark-extension-gfm-tagfilter
+│   │   └── lib
+│   ├── micromark-extension-gfm-task-list-item
+│   │   ├── dev
+│   │   │   └── lib
+│   │   └── lib
+│   ├── micromark-factory-destination
+│   │   └── dev
+│   ├── micromark-factory-label
+│   │   └── dev
+│   ├── micromark-factory-space
+│   │   └── dev
+│   ├── micromark-factory-title
+│   │   └── dev
+│   ├── micromark-factory-whitespace
+│   │   └── dev
+│   ├── micromark-util-character
+│   │   └── dev
+│   ├── micromark-util-chunked
+│   │   └── dev
+│   ├── micromark-util-classify-character
+│   │   └── dev
+│   ├── micromark-util-combine-extensions
+│   ├── micromark-util-decode-numeric-character-reference
+│   │   └── dev
+│   ├── micromark-util-decode-string
+│   │   └── dev
+│   ├── micromark-util-encode
+│   ├── micromark-util-html-tag-name
+│   ├── micromark-util-normalize-identifier
+│   │   └── dev
+│   ├── micromark-util-resolve-all
+│   ├── micromark-util-sanitize-uri
+│   │   └── dev
+│   ├── micromark-util-subtokenize
+│   │   ├── dev
+│   │   │   └── lib
+│   │   └── lib
+│   ├── micromark-util-symbol
+│   │   └── lib
+│   ├── micromark-util-types
+│   ├── micromatch
+│   ├── mime
+│   │   └── types
+│   ├── mime-db
+│   ├── mime-types
+│   ├── mimic-response
+│   ├── miniget
+│   │   └── dist
+│   ├── minimatch
+│   ├── minimist
+│   │   ├── example
+│   │   └── test
+│   ├── minipass
+│   │   └── dist
+│   │       ├── commonjs
+│   │       └── esm
+│   ├── minizlib
+│   │   └── node_modules
+│   │       ├── minipass
+│   │       └── yallist
+│   ├── mkdirp
+│   │   ├── bin
+│   │   └── lib
+│   ├── mkdirp-classic
+│   ├── motion-dom
+│   │   └── dist
+│   │       ├── cjs
+│   │       └── es
+│   │           ├── animation
+│   │           │   ├── drivers
+│   │           │   ├── generators
+│   │           │   │   ├── spring
+│   │           │   │   └── utils
+│   │           │   ├── keyframes
+│   │           │   │   ├── offsets
+│   │           │   │   └── utils
+│   │           │   ├── utils
+│   │           │   └── waapi
+│   │           │       ├── easing
+│   │           │       ├── supports
+│   │           │       └── utils
+│   │           ├── effects
+│   │           │   ├── attr
+│   │           │   ├── prop
+│   │           │   ├── style
+│   │           │   ├── svg
+│   │           │   └── utils
+│   │           ├── frameloop
+│   │           ├── gestures
+│   │           │   ├── drag
+│   │           │   │   └── state
+│   │           │   ├── press
+│   │           │   │   └── utils
+│   │           │   └── utils
+│   │           ├── render
+│   │           │   ├── dom
+│   │           │   │   └── utils
+│   │           │   └── utils
+│   │           ├── resize
+│   │           ├── scroll
+│   │           ├── stats
+│   │           ├── utils
+│   │           │   ├── mix
+│   │           │   └── supports
+│   │           ├── value
+│   │           │   ├── types
+│   │           │   │   ├── color
+│   │           │   │   ├── complex
+│   │           │   │   ├── maps
+│   │           │   │   ├── numbers
+│   │           │   │   └── utils
+│   │           │   └── utils
+│   │           └── view
+│   │               └── utils
+│   ├── motion-utils
+│   │   └── dist
+│   │       ├── cjs
+│   │       └── es
+│   │           └── easing
+│   │               ├── modifiers
+│   │               └── utils
+│   ├── ms
+│   ├── nanoid
+│   │   ├── async
+│   │   ├── bin
+│   │   ├── non-secure
+│   │   └── url-alphabet
+│   ├── napi-build-utils
+│   ├── napi-postinstall
+│   │   └── lib
+│   ├── natural-compare
+│   ├── next
+│   │   ├── compat
+│   │   ├── dist
+│   │   │   ├── api
+│   │   │   ├── bin
+│   │   │   ├── build
+│   │   │   │   ├── adapter
+│   │   │   │   ├── analysis
+│   │   │   │   ├── babel
+│   │   │   │   │   ├── loader
+│   │   │   │   │   └── plugins
+│   │   │   │   ├── jest
+│   │   │   │   │   └── __mocks__
+│   │   │   │   ├── manifests
+│   │   │   │   │   └── formatter
+│   │   │   │   ├── next-config-ts
+│   │   │   │   ├── output
+│   │   │   │   ├── polyfills
+│   │   │   │   │   ├── fetch
+│   │   │   │   │   └── object.assign
+│   │   │   │   ├── segment-config
+│   │   │   │   │   ├── app
+│   │   │   │   │   ├── middleware
+│   │   │   │   │   └── pages
+│   │   │   │   ├── static-paths
+│   │   │   │   ├── swc
+│   │   │   │   ├── templates
+│   │   │   │   ├── turbopack-build
+│   │   │   │   ├── turborepo-access-trace
+│   │   │   │   ├── webpack
+│   │   │   │   │   ├── alias
+│   │   │   │   │   ├── config
+│   │   │   │   │   │   └── blocks
+│   │   │   │   │   │       ├── css
+│   │   │   │   │   │       └── images
+│   │   │   │   │   ├── loaders
+│   │   │   │   │   │   ├── css-loader
+│   │   │   │   │   │   │   └── src
+│   │   │   │   │   │   ├── devtool
+│   │   │   │   │   │   ├── lightningcss-loader
+│   │   │   │   │   │   │   └── src
+│   │   │   │   │   │   ├── metadata
+│   │   │   │   │   │   ├── next-app-loader
+│   │   │   │   │   │   ├── next-edge-app-route-loader
+│   │   │   │   │   │   ├── next-edge-ssr-loader
+│   │   │   │   │   │   ├── next-flight-loader
+│   │   │   │   │   │   ├── next-font-loader
+│   │   │   │   │   │   ├── next-image-loader
+│   │   │   │   │   │   ├── next-route-loader
+│   │   │   │   │   │   ├── next-style-loader
+│   │   │   │   │   │   │   └── runtime
+│   │   │   │   │   │   ├── postcss-loader
+│   │   │   │   │   │   │   └── src
+│   │   │   │   │   │   └── resolve-url-loader
+│   │   │   │   │   │       └── lib
+│   │   │   │   │   └── plugins
+│   │   │   │   │       ├── minify-webpack-plugin
+│   │   │   │   │       │   └── src
+│   │   │   │   │       ├── next-types-plugin
+│   │   │   │   │       ├── telemetry-plugin
+│   │   │   │   │       └── wellknown-errors-plugin
+│   │   │   │   ├── webpack-build
+│   │   │   │   └── webpack-config-rules
+│   │   │   ├── cli
+│   │   │   │   └── internal
+│   │   │   ├── client
+│   │   │   │   ├── app-dir
+│   │   │   │   ├── compat
+│   │   │   │   ├── components
+│   │   │   │   │   ├── builtin
+│   │   │   │   │   ├── errors
+│   │   │   │   │   ├── http-access-fallback
+│   │   │   │   │   ├── router-reducer
+│   │   │   │   │   │   └── reducers
+│   │   │   │   │   ├── segment-cache-impl
+│   │   │   │   │   └── styles
+│   │   │   │   ├── dev
+│   │   │   │   │   ├── error-overlay
+│   │   │   │   │   └── hot-reloader
+│   │   │   │   │       ├── app
+│   │   │   │   │       └── pages
+│   │   │   │   ├── legacy
+│   │   │   │   ├── lib
+│   │   │   │   ├── portal
+│   │   │   │   ├── react-client-callbacks
+│   │   │   │   ├── request
+│   │   │   │   └── tracing
+│   │   │   ├── compiled
+│   │   │   │   ├── @babel
+│   │   │   │   │   └── runtime
+│   │   │   │   │       ├── helpers
+│   │   │   │   │       │   └── esm
+│   │   │   │   │       └── regenerator
+│   │   │   │   ├── @edge-runtime
+│   │   │   │   │   ├── cookies
+│   │   │   │   │   ├── ponyfill
+│   │   │   │   │   └── primitives
+│   │   │   │   ├── @hapi
+│   │   │   │   │   └── accept
+│   │   │   │   ├── @modelcontextprotocol
+│   │   │   │   │   └── sdk
+│   │   │   │   │       └── server
+│   │   │   │   ├── @mswjs
+│   │   │   │   │   └── interceptors
+│   │   │   │   │       └── ClientRequest
+│   │   │   │   ├── @napi-rs
+│   │   │   │   │   └── triples
+│   │   │   │   ├── @next
+│   │   │   │   │   ├── font
+│   │   │   │   │   │   ├── dist
+│   │   │   │   │   │   │   ├── fontkit
+│   │   │   │   │   │   │   ├── google
+│   │   │   │   │   │   │   └── local
+│   │   │   │   │   │   ├── google
+│   │   │   │   │   │   └── local
+│   │   │   │   │   └── react-refresh-utils
+│   │   │   │   │       └── dist
+│   │   │   │   │           └── internal
+│   │   │   │   ├── @opentelemetry
+│   │   │   │   │   └── api
+│   │   │   │   ├── @vercel
+│   │   │   │   │   ├── nft
+│   │   │   │   │   ├── og
+│   │   │   │   │   │   ├── emoji
+│   │   │   │   │   │   ├── figma
+│   │   │   │   │   │   ├── language
+│   │   │   │   │   │   └── satori
+│   │   │   │   │   └── routing-utils
+│   │   │   │   ├── acorn
+│   │   │   │   ├── anser
+│   │   │   │   ├── assert
+│   │   │   │   ├── async-retry
+│   │   │   │   ├── async-sema
+│   │   │   │   ├── babel
+│   │   │   │   ├── babel-code-frame
+│   │   │   │   ├── babel-packages
+│   │   │   │   ├── browserify-zlib
+│   │   │   │   ├── browserslist
+│   │   │   │   ├── buffer
+│   │   │   │   ├── busboy
+│   │   │   │   ├── bytes
+│   │   │   │   ├── ci-info
+│   │   │   │   ├── cli-select
+│   │   │   │   ├── client-only
+│   │   │   │   ├── commander
+│   │   │   │   ├── comment-json
+│   │   │   │   ├── compression
+│   │   │   │   ├── conf
+│   │   │   │   ├── constants-browserify
+│   │   │   │   ├── content-disposition
+│   │   │   │   ├── content-type
+│   │   │   │   ├── cookie
+│   │   │   │   ├── cross-spawn
+│   │   │   │   ├── crypto-browserify
+│   │   │   │   ├── css.escape
+│   │   │   │   ├── cssnano-simple
+│   │   │   │   ├── data-uri-to-buffer
+│   │   │   │   ├── debug
+│   │   │   │   ├── devalue
+│   │   │   │   ├── domain-browser
+│   │   │   │   ├── edge-runtime
+│   │   │   │   ├── events
+│   │   │   │   ├── find-up
+│   │   │   │   ├── fresh
+│   │   │   │   ├── glob
+│   │   │   │   ├── gzip-size
+│   │   │   │   ├── http-proxy
+│   │   │   │   ├── http-proxy-agent
+│   │   │   │   ├── https-browserify
+│   │   │   │   ├── https-proxy-agent
+│   │   │   │   ├── icss-utils
+│   │   │   │   ├── ignore-loader
+│   │   │   │   ├── image-detector
+│   │   │   │   ├── image-size
+│   │   │   │   ├── ipaddr.js
+│   │   │   │   ├── is-animated
+│   │   │   │   ├── is-docker
+│   │   │   │   ├── is-wsl
+│   │   │   │   ├── jest-worker
+│   │   │   │   ├── json5
+│   │   │   │   ├── jsonwebtoken
+│   │   │   │   ├── loader-runner
+│   │   │   │   ├── loader-utils2
+│   │   │   │   ├── loader-utils3
+│   │   │   │   ├── lodash.curry
+│   │   │   │   ├── lru-cache
+│   │   │   │   ├── mini-css-extract-plugin
+│   │   │   │   │   └── hmr
+│   │   │   │   ├── nanoid
+│   │   │   │   ├── native-url
+│   │   │   │   ├── neo-async
+│   │   │   │   ├── next-devtools
+│   │   │   │   ├── next-server
+│   │   │   │   ├── node-html-parser
+│   │   │   │   ├── ora
+│   │   │   │   ├── os-browserify
+│   │   │   │   ├── p-limit
+│   │   │   │   ├── p-queue
+│   │   │   │   ├── path-browserify
+│   │   │   │   ├── path-to-regexp
+│   │   │   │   ├── picomatch
+│   │   │   │   ├── postcss-flexbugs-fixes
+│   │   │   │   ├── postcss-modules-extract-imports
+│   │   │   │   ├── postcss-modules-local-by-default
+│   │   │   │   ├── postcss-modules-scope
+│   │   │   │   ├── postcss-modules-values
+│   │   │   │   ├── postcss-plugin-stub-for-cssnano-simple
+│   │   │   │   ├── postcss-preset-env
+│   │   │   │   ├── postcss-safe-parser
+│   │   │   │   ├── postcss-scss
+│   │   │   │   ├── postcss-value-parser
+│   │   │   │   ├── process
+│   │   │   │   ├── punycode
+│   │   │   │   ├── querystring-es3
+│   │   │   │   ├── raw-body
+│   │   │   │   ├── react
+│   │   │   │   │   └── cjs
+│   │   │   │   ├── react-dom
+│   │   │   │   │   └── cjs
+│   │   │   │   ├── react-dom-experimental
+│   │   │   │   │   └── cjs
+│   │   │   │   ├── react-experimental
+│   │   │   │   │   └── cjs
+│   │   │   │   ├── react-is
+│   │   │   │   │   └── cjs
+│   │   │   │   ├── react-refresh
+│   │   │   │   │   └── cjs
+│   │   │   │   ├── react-server-dom-turbopack
+│   │   │   │   │   └── cjs
+│   │   │   │   ├── react-server-dom-turbopack-experimental
+│   │   │   │   │   └── cjs
+│   │   │   │   ├── react-server-dom-webpack
+│   │   │   │   │   └── cjs
+│   │   │   │   ├── react-server-dom-webpack-experimental
+│   │   │   │   │   └── cjs
+│   │   │   │   ├── regenerator-runtime
+│   │   │   │   ├── safe-stable-stringify
+│   │   │   │   ├── sass-loader
+│   │   │   │   ├── scheduler
+│   │   │   │   │   └── cjs
+│   │   │   │   ├── scheduler-experimental
+│   │   │   │   │   └── cjs
+│   │   │   │   ├── schema-utils2
+│   │   │   │   ├── schema-utils3
+│   │   │   │   ├── semver
+│   │   │   │   ├── send
+│   │   │   │   ├── server-only
+│   │   │   │   ├── setimmediate
+│   │   │   │   ├── shell-quote
+│   │   │   │   ├── source-map
+│   │   │   │   ├── source-map08
+│   │   │   │   ├── stacktrace-parser
+│   │   │   │   ├── stream-browserify
+│   │   │   │   ├── stream-http
+│   │   │   │   ├── string-hash
+│   │   │   │   ├── string_decoder
+│   │   │   │   ├── strip-ansi
+│   │   │   │   ├── superstruct
+│   │   │   │   ├── tar
+│   │   │   │   ├── terser
+│   │   │   │   ├── text-table
+│   │   │   │   ├── timers-browserify
+│   │   │   │   ├── tty-browserify
+│   │   │   │   ├── ua-parser-js
+│   │   │   │   ├── unistore
+│   │   │   │   ├── util
+│   │   │   │   ├── vm-browserify
+│   │   │   │   ├── watchpack
+│   │   │   │   ├── web-vitals
+│   │   │   │   ├── web-vitals-attribution
+│   │   │   │   ├── webpack
+│   │   │   │   ├── webpack-sources1
+│   │   │   │   ├── webpack-sources3
+│   │   │   │   ├── ws
+│   │   │   │   ├── zod
+│   │   │   │   └── zod-validation-error
+│   │   │   ├── diagnostics
+│   │   │   ├── esm
+│   │   │   │   ├── api
+│   │   │   │   ├── build
+│   │   │   │   │   ├── adapter
+│   │   │   │   │   ├── analysis
+│   │   │   │   │   ├── babel
+│   │   │   │   │   │   ├── loader
+│   │   │   │   │   │   └── plugins
+│   │   │   │   │   ├── manifests
+│   │   │   │   │   │   └── formatter
+│   │   │   │   │   ├── next-config-ts
+│   │   │   │   │   ├── output
+│   │   │   │   │   ├── polyfills
+│   │   │   │   │   │   ├── fetch
+│   │   │   │   │   │   └── object.assign
+│   │   │   │   │   ├── segment-config
+│   │   │   │   │   │   ├── app
+│   │   │   │   │   │   ├── middleware
+│   │   │   │   │   │   └── pages
+│   │   │   │   │   ├── static-paths
+│   │   │   │   │   ├── swc
+│   │   │   │   │   ├── templates
+│   │   │   │   │   ├── turbopack-build
+│   │   │   │   │   ├── turborepo-access-trace
+│   │   │   │   │   ├── webpack
+│   │   │   │   │   │   ├── alias
+│   │   │   │   │   │   ├── config
+│   │   │   │   │   │   │   └── blocks
+│   │   │   │   │   │   ├── loaders
+│   │   │   │   │   │   │   ├── css-loader
+│   │   │   │   │   │   │   ├── devtool
+│   │   │   │   │   │   │   ├── lightningcss-loader
+│   │   │   │   │   │   │   ├── metadata
+│   │   │   │   │   │   │   ├── next-app-loader
+│   │   │   │   │   │   │   ├── next-edge-app-route-loader
+│   │   │   │   │   │   │   ├── next-edge-ssr-loader
+│   │   │   │   │   │   │   ├── next-flight-loader
+│   │   │   │   │   │   │   ├── next-font-loader
+│   │   │   │   │   │   │   ├── next-image-loader
+│   │   │   │   │   │   │   ├── next-route-loader
+│   │   │   │   │   │   │   ├── next-style-loader
+│   │   │   │   │   │   │   ├── postcss-loader
+│   │   │   │   │   │   │   └── resolve-url-loader
+│   │   │   │   │   │   └── plugins
+│   │   │   │   │   │       ├── minify-webpack-plugin
+│   │   │   │   │   │       ├── next-types-plugin
+│   │   │   │   │   │       ├── telemetry-plugin
+│   │   │   │   │   │       └── wellknown-errors-plugin
+│   │   │   │   │   ├── webpack-build
+│   │   │   │   │   └── webpack-config-rules
+│   │   │   │   ├── client
+│   │   │   │   │   ├── app-dir
+│   │   │   │   │   ├── compat
+│   │   │   │   │   ├── components
+│   │   │   │   │   │   ├── builtin
+│   │   │   │   │   │   ├── errors
+│   │   │   │   │   │   ├── http-access-fallback
+│   │   │   │   │   │   ├── router-reducer
+│   │   │   │   │   │   │   └── reducers
+│   │   │   │   │   │   ├── segment-cache-impl
+│   │   │   │   │   │   └── styles
+│   │   │   │   │   ├── dev
+│   │   │   │   │   │   ├── error-overlay
+│   │   │   │   │   │   └── hot-reloader
+│   │   │   │   │   │       ├── app
+│   │   │   │   │   │       └── pages
+│   │   │   │   │   ├── legacy
+│   │   │   │   │   ├── lib
+│   │   │   │   │   ├── portal
+│   │   │   │   │   ├── react-client-callbacks
+│   │   │   │   │   ├── request
+│   │   │   │   │   └── tracing
+│   │   │   │   ├── export
+│   │   │   │   │   ├── helpers
+│   │   │   │   │   └── routes
+│   │   │   │   ├── lib
+│   │   │   │   │   ├── framework
+│   │   │   │   │   ├── fs
+│   │   │   │   │   ├── helpers
+│   │   │   │   │   ├── memory
+│   │   │   │   │   ├── metadata
+│   │   │   │   │   │   ├── generate
+│   │   │   │   │   │   ├── resolvers
+│   │   │   │   │   │   └── types
+│   │   │   │   │   └── typescript
+│   │   │   │   ├── next-devtools
+│   │   │   │   │   ├── server
+│   │   │   │   │   │   └── font
+│   │   │   │   │   ├── shared
+│   │   │   │   │   └── userspace
+│   │   │   │   │       ├── app
+│   │   │   │   │       │   └── errors
+│   │   │   │   │       └── pages
+│   │   │   │   ├── pages
+│   │   │   │   ├── server
+│   │   │   │   │   ├── after
+│   │   │   │   │   ├── api-utils
+│   │   │   │   │   │   └── node
+│   │   │   │   │   ├── app-render
+│   │   │   │   │   │   ├── metadata-insertion
+│   │   │   │   │   │   ├── module-loading
+│   │   │   │   │   │   └── rsc
+│   │   │   │   │   ├── async-storage
+│   │   │   │   │   ├── base-http
+│   │   │   │   │   ├── dev
+│   │   │   │   │   │   └── browser-logs
+│   │   │   │   │   ├── instrumentation
+│   │   │   │   │   ├── lib
+│   │   │   │   │   │   ├── cache-handlers
+│   │   │   │   │   │   ├── experimental
+│   │   │   │   │   │   ├── incremental-cache
+│   │   │   │   │   │   ├── module-loader
+│   │   │   │   │   │   ├── router-utils
+│   │   │   │   │   │   ├── server-ipc
+│   │   │   │   │   │   └── trace
+│   │   │   │   │   ├── mcp
+│   │   │   │   │   │   └── tools
+│   │   │   │   │   │       └── utils
+│   │   │   │   │   ├── node-environment-extensions
+│   │   │   │   │   ├── normalizers
+│   │   │   │   │   │   ├── built
+│   │   │   │   │   │   │   ├── app
+│   │   │   │   │   │   │   └── pages
+│   │   │   │   │   │   └── request
+│   │   │   │   │   ├── og
+│   │   │   │   │   ├── request
+│   │   │   │   │   ├── response-cache
+│   │   │   │   │   ├── resume-data-cache
+│   │   │   │   │   ├── route-definitions
+│   │   │   │   │   ├── route-matcher-managers
+│   │   │   │   │   ├── route-matcher-providers
+│   │   │   │   │   │   ├── dev
+│   │   │   │   │   │   │   └── helpers
+│   │   │   │   │   │   └── helpers
+│   │   │   │   │   │       └── manifest-loaders
+│   │   │   │   │   ├── route-matchers
+│   │   │   │   │   ├── route-matches
+│   │   │   │   │   ├── route-modules
+│   │   │   │   │   │   ├── app-page
+│   │   │   │   │   │   │   ├── helpers
+│   │   │   │   │   │   │   └── vendored
+│   │   │   │   │   │   ├── app-route
+│   │   │   │   │   │   │   └── helpers
+│   │   │   │   │   │   ├── pages
+│   │   │   │   │   │   │   ├── builtin
+│   │   │   │   │   │   │   └── vendored
+│   │   │   │   │   │   └── pages-api
+│   │   │   │   │   ├── stream-utils
+│   │   │   │   │   ├── typescript
+│   │   │   │   │   │   └── rules
+│   │   │   │   │   ├── use-cache
+│   │   │   │   │   └── web
+│   │   │   │   │       ├── exports
+│   │   │   │   │       ├── sandbox
+│   │   │   │   │       └── spec-extension
+│   │   │   │   │           └── adapters
+│   │   │   │   └── shared
+│   │   │   │       └── lib
+│   │   │   │           ├── errors
+│   │   │   │           ├── i18n
+│   │   │   │           ├── isomorphic
+│   │   │   │           ├── lazy-dynamic
+│   │   │   │           ├── page-path
+│   │   │   │           ├── router
+│   │   │   │           │   └── utils
+│   │   │   │           ├── segment-cache
+│   │   │   │           ├── turbopack
+│   │   │   │           └── utils
+│   │   │   ├── experimental
+│   │   │   │   ├── testing
+│   │   │   │   │   └── server
+│   │   │   │   └── testmode
+│   │   │   │       ├── playwright
+│   │   │   │       └── proxy
+│   │   │   ├── export
+│   │   │   │   ├── helpers
+│   │   │   │   └── routes
+│   │   │   ├── lib
+│   │   │   │   ├── framework
+│   │   │   │   ├── fs
+│   │   │   │   ├── helpers
+│   │   │   │   ├── memory
+│   │   │   │   ├── metadata
+│   │   │   │   │   ├── generate
+│   │   │   │   │   ├── resolvers
+│   │   │   │   │   └── types
+│   │   │   │   └── typescript
+│   │   │   ├── next-devtools
+│   │   │   │   ├── dev-overlay
+│   │   │   │   │   ├── components
+│   │   │   │   │   │   ├── call-stack
+│   │   │   │   │   │   ├── call-stack-frame
+│   │   │   │   │   │   ├── code-frame
+│   │   │   │   │   │   ├── copy-button
+│   │   │   │   │   │   ├── devtools-indicator
+│   │   │   │   │   │   │   └── hooks
+│   │   │   │   │   │   ├── devtools-panel
+│   │   │   │   │   │   │   └── resize
+│   │   │   │   │   │   ├── dialog
+│   │   │   │   │   │   ├── errors
+│   │   │   │   │   │   │   ├── dev-tools-indicator
+│   │   │   │   │   │   │   ├── dialog
+│   │   │   │   │   │   │   ├── environment-name-label
+│   │   │   │   │   │   │   ├── error-message
+│   │   │   │   │   │   │   ├── error-overlay
+│   │   │   │   │   │   │   ├── error-overlay-bottom-stack
+│   │   │   │   │   │   │   ├── error-overlay-call-stack
+│   │   │   │   │   │   │   ├── error-overlay-footer
+│   │   │   │   │   │   │   ├── error-overlay-layout
+│   │   │   │   │   │   │   ├── error-overlay-nav
+│   │   │   │   │   │   │   ├── error-overlay-pagination
+│   │   │   │   │   │   │   ├── error-overlay-toolbar
+│   │   │   │   │   │   │   ├── error-type-label
+│   │   │   │   │   │   │   └── overlay
+│   │   │   │   │   │   ├── fader
+│   │   │   │   │   │   ├── hot-linked-text
+│   │   │   │   │   │   ├── hydration-diff
+│   │   │   │   │   │   ├── overlay
+│   │   │   │   │   │   ├── overview
+│   │   │   │   │   │   ├── resizer
+│   │   │   │   │   │   ├── terminal
+│   │   │   │   │   │   ├── toast
+│   │   │   │   │   │   ├── tooltip
+│   │   │   │   │   │   └── version-staleness-info
+│   │   │   │   │   ├── container
+│   │   │   │   │   │   └── runtime-error
+│   │   │   │   │   ├── font
+│   │   │   │   │   ├── hooks
+│   │   │   │   │   ├── icons
+│   │   │   │   │   │   └── thumbs
+│   │   │   │   │   ├── menu
+│   │   │   │   │   ├── panel
+│   │   │   │   │   ├── styles
+│   │   │   │   │   └── utils
+│   │   │   │   ├── server
+│   │   │   │   │   └── font
+│   │   │   │   ├── shared
+│   │   │   │   └── userspace
+│   │   │   │       ├── app
+│   │   │   │       │   └── errors
+│   │   │   │       └── pages
+│   │   │   ├── pages
+│   │   │   ├── server
+│   │   │   │   ├── after
+│   │   │   │   ├── api-utils
+│   │   │   │   │   └── node
+│   │   │   │   ├── app-render
+│   │   │   │   │   ├── metadata-insertion
+│   │   │   │   │   ├── module-loading
+│   │   │   │   │   └── rsc
+│   │   │   │   ├── async-storage
+│   │   │   │   ├── base-http
+│   │   │   │   ├── dev
+│   │   │   │   │   └── browser-logs
+│   │   │   │   ├── instrumentation
+│   │   │   │   ├── lib
+│   │   │   │   │   ├── cache-handlers
+│   │   │   │   │   ├── experimental
+│   │   │   │   │   ├── incremental-cache
+│   │   │   │   │   ├── module-loader
+│   │   │   │   │   ├── router-utils
+│   │   │   │   │   ├── server-ipc
+│   │   │   │   │   └── trace
+│   │   │   │   ├── mcp
+│   │   │   │   │   └── tools
+│   │   │   │   │       └── utils
+│   │   │   │   ├── node-environment-extensions
+│   │   │   │   ├── normalizers
+│   │   │   │   │   ├── built
+│   │   │   │   │   │   ├── app
+│   │   │   │   │   │   └── pages
+│   │   │   │   │   └── request
+│   │   │   │   ├── og
+│   │   │   │   ├── request
+│   │   │   │   ├── response-cache
+│   │   │   │   ├── resume-data-cache
+│   │   │   │   ├── route-definitions
+│   │   │   │   ├── route-matcher-managers
+│   │   │   │   ├── route-matcher-providers
+│   │   │   │   │   ├── dev
+│   │   │   │   │   │   └── helpers
+│   │   │   │   │   │       └── file-reader
+│   │   │   │   │   └── helpers
+│   │   │   │   │       └── manifest-loaders
+│   │   │   │   ├── route-matchers
+│   │   │   │   ├── route-matches
+│   │   │   │   ├── route-modules
+│   │   │   │   │   ├── app-page
+│   │   │   │   │   │   ├── helpers
+│   │   │   │   │   │   └── vendored
+│   │   │   │   │   │       ├── contexts
+│   │   │   │   │   │       ├── rsc
+│   │   │   │   │   │       └── ssr
+│   │   │   │   │   ├── app-route
+│   │   │   │   │   │   └── helpers
+│   │   │   │   │   ├── pages
+│   │   │   │   │   │   ├── builtin
+│   │   │   │   │   │   └── vendored
+│   │   │   │   │   │       └── contexts
+│   │   │   │   │   └── pages-api
+│   │   │   │   ├── stream-utils
+│   │   │   │   ├── typescript
+│   │   │   │   │   └── rules
+│   │   │   │   ├── use-cache
+│   │   │   │   └── web
+│   │   │   │       ├── exports
+│   │   │   │       ├── sandbox
+│   │   │   │       └── spec-extension
+│   │   │   │           └── adapters
+│   │   │   ├── shared
+│   │   │   │   └── lib
+│   │   │   │       ├── errors
+│   │   │   │       ├── i18n
+│   │   │   │       ├── isomorphic
+│   │   │   │       ├── lazy-dynamic
+│   │   │   │       ├── page-path
+│   │   │   │       ├── router
+│   │   │   │       │   └── utils
+│   │   │   │       ├── segment-cache
+│   │   │   │       ├── turbopack
+│   │   │   │       └── utils
+│   │   │   ├── styled-jsx
+│   │   │   │   └── types
+│   │   │   ├── telemetry
+│   │   │   │   └── events
+│   │   │   └── trace
+│   │   │       └── report
+│   │   ├── experimental
+│   │   │   ├── testing
+│   │   │   └── testmode
+│   │   │       └── playwright
+│   │   ├── font
+│   │   │   ├── google
+│   │   │   └── local
+│   │   ├── image-types
+│   │   ├── legacy
+│   │   ├── navigation-types
+│   │   │   └── compat
+│   │   ├── node_modules
+│   │   │   ├── @swc
+│   │   │   │   └── helpers
+│   │   │   │       ├── _
+│   │   │   │       │   ├── _apply_decorated_descriptor
+│   │   │   │       │   ├── _apply_decs_2203_r
+│   │   │   │       │   ├── _array_like_to_array
+│   │   │   │       │   ├── _array_with_holes
+│   │   │   │       │   ├── _array_without_holes
+│   │   │   │       │   ├── _assert_this_initialized
+│   │   │   │       │   ├── _async_generator
+│   │   │   │       │   ├── _async_generator_delegate
+│   │   │   │       │   ├── _async_iterator
+│   │   │   │       │   ├── _async_to_generator
+│   │   │   │       │   ├── _await_async_generator
+│   │   │   │       │   ├── _await_value
+│   │   │   │       │   ├── _call_super
+│   │   │   │       │   ├── _check_private_redeclaration
+│   │   │   │       │   ├── _class_apply_descriptor_destructure
+│   │   │   │       │   ├── _class_apply_descriptor_get
+│   │   │   │       │   ├── _class_apply_descriptor_set
+│   │   │   │       │   ├── _class_apply_descriptor_update
+│   │   │   │       │   ├── _class_call_check
+│   │   │   │       │   ├── _class_check_private_static_access
+│   │   │   │       │   ├── _class_check_private_static_field_descriptor
+│   │   │   │       │   ├── _class_extract_field_descriptor
+│   │   │   │       │   ├── _class_name_tdz_error
+│   │   │   │       │   ├── _class_private_field_destructure
+│   │   │   │       │   ├── _class_private_field_get
+│   │   │   │       │   ├── _class_private_field_init
+│   │   │   │       │   ├── _class_private_field_loose_base
+│   │   │   │       │   ├── _class_private_field_loose_key
+│   │   │   │       │   ├── _class_private_field_set
+│   │   │   │       │   ├── _class_private_field_update
+│   │   │   │       │   ├── _class_private_method_get
+│   │   │   │       │   ├── _class_private_method_init
+│   │   │   │       │   ├── _class_private_method_set
+│   │   │   │       │   ├── _class_static_private_field_destructure
+│   │   │   │       │   ├── _class_static_private_field_spec_get
+│   │   │   │       │   ├── _class_static_private_field_spec_set
+│   │   │   │       │   ├── _class_static_private_field_update
+│   │   │   │       │   ├── _class_static_private_method_get
+│   │   │   │       │   ├── _construct
+│   │   │   │       │   ├── _create_class
+│   │   │   │       │   ├── _create_for_of_iterator_helper_loose
+│   │   │   │       │   ├── _create_super
+│   │   │   │       │   ├── _decorate
+│   │   │   │       │   ├── _defaults
+│   │   │   │       │   ├── _define_enumerable_properties
+│   │   │   │       │   ├── _define_property
+│   │   │   │       │   ├── _dispose
+│   │   │   │       │   ├── _export_star
+│   │   │   │       │   ├── _extends
+│   │   │   │       │   ├── _get
+│   │   │   │       │   ├── _get_prototype_of
+│   │   │   │       │   ├── _identity
+│   │   │   │       │   ├── _inherits
+│   │   │   │       │   ├── _inherits_loose
+│   │   │   │       │   ├── _initializer_define_property
+│   │   │   │       │   ├── _initializer_warning_helper
+│   │   │   │       │   ├── _instanceof
+│   │   │   │       │   ├── _interop_require_default
+│   │   │   │       │   ├── _interop_require_wildcard
+│   │   │   │       │   ├── _is_native_function
+│   │   │   │       │   ├── _is_native_reflect_construct
+│   │   │   │       │   ├── _iterable_to_array
+│   │   │   │       │   ├── _iterable_to_array_limit
+│   │   │   │       │   ├── _iterable_to_array_limit_loose
+│   │   │   │       │   ├── _jsx
+│   │   │   │       │   ├── _new_arrow_check
+│   │   │   │       │   ├── _non_iterable_rest
+│   │   │   │       │   ├── _non_iterable_spread
+│   │   │   │       │   ├── _object_destructuring_empty
+│   │   │   │       │   ├── _object_spread
+│   │   │   │       │   ├── _object_spread_props
+│   │   │   │       │   ├── _object_without_properties
+│   │   │   │       │   ├── _object_without_properties_loose
+│   │   │   │       │   ├── _possible_constructor_return
+│   │   │   │       │   ├── _read_only_error
+│   │   │   │       │   ├── _set
+│   │   │   │       │   ├── _set_prototype_of
+│   │   │   │       │   ├── _skip_first_generator_next
+│   │   │   │       │   ├── _sliced_to_array
+│   │   │   │       │   ├── _sliced_to_array_loose
+│   │   │   │       │   ├── _super_prop_base
+│   │   │   │       │   ├── _tagged_template_literal
+│   │   │   │       │   ├── _tagged_template_literal_loose
+│   │   │   │       │   ├── _throw
+│   │   │   │       │   ├── _to_array
+│   │   │   │       │   ├── _to_consumable_array
+│   │   │   │       │   ├── _to_primitive
+│   │   │   │       │   ├── _to_property_key
+│   │   │   │       │   ├── _ts_add_disposable_resource
+│   │   │   │       │   ├── _ts_decorate
+│   │   │   │       │   ├── _ts_dispose_resources
+│   │   │   │       │   ├── _ts_generator
+│   │   │   │       │   ├── _ts_metadata
+│   │   │   │       │   ├── _ts_param
+│   │   │   │       │   ├── _ts_values
+│   │   │   │       │   ├── _type_of
+│   │   │   │       │   ├── _unsupported_iterable_to_array
+│   │   │   │       │   ├── _update
+│   │   │   │       │   ├── _using
+│   │   │   │       │   ├── _using_ctx
+│   │   │   │       │   ├── _wrap_async_generator
+│   │   │   │       │   ├── _wrap_native_super
+│   │   │   │       │   ├── _write_only_error
+│   │   │   │       │   └── index
+│   │   │   │       ├── cjs
+│   │   │   │       ├── esm
+│   │   │   │       ├── scripts
+│   │   │   │       └── src
+│   │   │   └── postcss
+│   │   │       └── lib
+│   │   └── types
+│   ├── node-abi
+│   │   └── node_modules
+│   │       └── semver
+│   │           ├── bin
+│   │           ├── classes
+│   │           ├── functions
+│   │           ├── internal
+│   │           └── ranges
+│   ├── node-addon-api
+│   │   └── tools
+│   ├── node-domexception
+│   ├── node-fetch
+│   │   ├── @types
+│   │   └── src
+│   │       ├── errors
+│   │       └── utils
+│   ├── node-releases
+│   │   └── data
+│   │       ├── processed
+│   │       └── release-schedule
+│   ├── nopt
+│   │   ├── bin
+│   │   └── lib
+│   ├── npmlog
+│   ├── object-assign
+│   ├── object-hash
+│   │   └── dist
+│   ├── object-inspect
+│   │   ├── example
+│   │   └── test
+│   │       └── browser
+│   ├── object-keys
+│   │   └── test
+│   ├── object.assign
+│   │   ├── dist
+│   │   └── test
+│   ├── object.entries
+│   │   └── test
+│   ├── object.fromentries
+│   │   └── test
+│   ├── object.groupby
+│   │   └── test
+│   ├── object.values
+│   │   └── test
+│   ├── once
+│   ├── openai
+│   │   ├── _vendor
+│   │   │   ├── partial-json-parser
+│   │   │   └── zod-to-json-schema
+│   │   │       └── parsers
+│   │   ├── beta
+│   │   │   └── realtime
+│   │   ├── bin
+│   │   ├── core
+│   │   ├── helpers
+│   │   ├── internal
+│   │   │   ├── decoders
+│   │   │   ├── qs
+│   │   │   └── utils
+│   │   ├── lib
+│   │   │   └── responses
+│   │   ├── realtime
+│   │   ├── resources
+│   │   │   ├── audio
+│   │   │   ├── beta
+│   │   │   │   ├── chatkit
+│   │   │   │   ├── realtime
+│   │   │   │   └── threads
+│   │   │   │       └── runs
+│   │   │   ├── chat
+│   │   │   │   └── completions
+│   │   │   ├── containers
+│   │   │   │   └── files
+│   │   │   ├── conversations
+│   │   │   ├── evals
+│   │   │   │   └── runs
+│   │   │   ├── fine-tuning
+│   │   │   │   ├── alpha
+│   │   │   │   ├── checkpoints
+│   │   │   │   └── jobs
+│   │   │   ├── graders
+│   │   │   ├── realtime
+│   │   │   ├── responses
+│   │   │   ├── uploads
+│   │   │   └── vector-stores
+│   │   └── src
+│   │       ├── _vendor
+│   │       │   ├── partial-json-parser
+│   │       │   └── zod-to-json-schema
+│   │       │       └── parsers
+│   │       ├── beta
+│   │       │   └── realtime
+│   │       ├── core
+│   │       ├── helpers
+│   │       ├── internal
+│   │       │   ├── decoders
+│   │       │   ├── qs
+│   │       │   └── utils
+│   │       ├── lib
+│   │       │   └── responses
+│   │       ├── realtime
+│   │       └── resources
+│   │           ├── audio
+│   │           ├── beta
+│   │           │   ├── chatkit
+│   │           │   ├── realtime
+│   │           │   └── threads
+│   │           │       └── runs
+│   │           ├── chat
+│   │           │   └── completions
+│   │           ├── containers
+│   │           │   └── files
+│   │           ├── conversations
+│   │           ├── evals
+│   │           │   └── runs
+│   │           ├── fine-tuning
+│   │           │   ├── alpha
+│   │           │   ├── checkpoints
+│   │           │   └── jobs
+│   │           ├── graders
+│   │           ├── realtime
+│   │           ├── responses
+│   │           ├── uploads
+│   │           └── vector-stores
+│   ├── opencollective-postinstall
+│   ├── optionator
+│   │   └── lib
+│   ├── own-keys
+│   │   └── test
+│   ├── p-limit
+│   ├── p-locate
+│   ├── package-json-from-dist
+│   │   └── dist
+│   │       ├── commonjs
+│   │       └── esm
+│   ├── pako
+│   │   ├── dist
+│   │   └── lib
+│   │       ├── utils
+│   │       └── zlib
+│   ├── parent-module
+│   ├── parse-cache-control
+│   ├── parse-entities
+│   │   ├── lib
+│   │   └── node_modules
+│   │       └── @types
+│   │           └── unist
+│   ├── parse5
+│   │   └── dist
+│   │       ├── cjs
+│   │       │   ├── common
+│   │       │   ├── parser
+│   │       │   ├── serializer
+│   │       │   ├── tokenizer
+│   │       │   └── tree-adapters
+│   │       ├── common
+│   │       ├── parser
+│   │       ├── serializer
+│   │       ├── tokenizer
+│   │       └── tree-adapters
+│   ├── path-exists
+│   ├── path-is-absolute
+│   ├── path-key
+│   ├── path-parse
+│   ├── path-scurry
+│   │   ├── dist
+│   │   │   ├── commonjs
+│   │   │   └── esm
+│   │   └── node_modules
+│   │       └── lru-cache
+│   │           └── dist
+│   │               ├── commonjs
+│   │               └── esm
+│   ├── pdf-lib
+│   │   ├── cjs
+│   │   │   ├── api
+│   │   │   │   ├── form
+│   │   │   │   ├── image
+│   │   │   │   └── text
+│   │   │   ├── core
+│   │   │   │   ├── acroform
+│   │   │   │   ├── annotation
+│   │   │   │   ├── document
+│   │   │   │   ├── embedders
+│   │   │   │   ├── interactive
+│   │   │   │   ├── objects
+│   │   │   │   ├── operators
+│   │   │   │   ├── parser
+│   │   │   │   ├── streams
+│   │   │   │   ├── structures
+│   │   │   │   ├── syntax
+│   │   │   │   └── writers
+│   │   │   ├── types
+│   │   │   └── utils
+│   │   ├── dist
+│   │   ├── es
+│   │   │   ├── api
+│   │   │   │   ├── form
+│   │   │   │   ├── image
+│   │   │   │   └── text
+│   │   │   ├── core
+│   │   │   │   ├── acroform
+│   │   │   │   ├── annotation
+│   │   │   │   ├── document
+│   │   │   │   ├── embedders
+│   │   │   │   ├── interactive
+│   │   │   │   ├── objects
+│   │   │   │   ├── operators
+│   │   │   │   ├── parser
+│   │   │   │   ├── streams
+│   │   │   │   ├── structures
+│   │   │   │   ├── syntax
+│   │   │   │   └── writers
+│   │   │   ├── types
+│   │   │   └── utils
+│   │   ├── node_modules
+│   │   │   └── tslib
+│   │   │       ├── modules
+│   │   │       └── test
+│   │   │           └── validateModuleExportsMatchCommonJS
+│   │   ├── src
+│   │   │   ├── api
+│   │   │   │   ├── form
+│   │   │   │   ├── image
+│   │   │   │   └── text
+│   │   │   ├── core
+│   │   │   │   ├── acroform
+│   │   │   │   ├── annotation
+│   │   │   │   ├── document
+│   │   │   │   ├── embedders
+│   │   │   │   ├── interactive
+│   │   │   │   ├── objects
+│   │   │   │   ├── operators
+│   │   │   │   ├── parser
+│   │   │   │   ├── streams
+│   │   │   │   ├── structures
+│   │   │   │   ├── syntax
+│   │   │   │   └── writers
+│   │   │   ├── types
+│   │   │   └── utils
+│   │   └── ts3.4
+│   │       ├── apps
+│   │       │   └── deno
+│   │       ├── cjs
+│   │       │   ├── api
+│   │       │   │   ├── form
+│   │       │   │   ├── image
+│   │       │   │   └── text
+│   │       │   ├── core
+│   │       │   │   ├── acroform
+│   │       │   │   ├── annotation
+│   │       │   │   ├── document
+│   │       │   │   ├── embedders
+│   │       │   │   ├── interactive
+│   │       │   │   ├── objects
+│   │       │   │   ├── operators
+│   │       │   │   ├── parser
+│   │       │   │   ├── streams
+│   │       │   │   ├── structures
+│   │       │   │   ├── syntax
+│   │       │   │   └── writers
+│   │       │   ├── types
+│   │       │   └── utils
+│   │       └── es
+│   │           ├── api
+│   │           │   ├── form
+│   │           │   ├── image
+│   │           │   └── text
+│   │           ├── core
+│   │           │   ├── acroform
+│   │           │   ├── annotation
+│   │           │   ├── document
+│   │           │   ├── embedders
+│   │           │   ├── interactive
+│   │           │   ├── objects
+│   │           │   ├── operators
+│   │           │   ├── parser
+│   │           │   ├── streams
+│   │           │   ├── structures
+│   │           │   ├── syntax
+│   │           │   └── writers
+│   │           ├── types
+│   │           └── utils
+│   ├── pdf-parse
+│   │   ├── bin
+│   │   ├── dist
+│   │   │   ├── node
+│   │   │   │   ├── cjs
+│   │   │   │   └── esm
+│   │   │   ├── pdf-parse
+│   │   │   │   ├── cjs
+│   │   │   │   ├── esm
+│   │   │   │   │   └── geometry
+│   │   │   │   └── web
+│   │   │   └── worker
+│   │   │       ├── cjs
+│   │   │       └── esm
+│   │   └── node_modules
+│   │       └── pdfjs-dist
+│   │           ├── build
+│   │           ├── cmaps
+│   │           ├── iccs
+│   │           ├── image_decoders
+│   │           ├── legacy
+│   │           │   ├── build
+│   │           │   ├── image_decoders
+│   │           │   └── web
+│   │           │       └── images
+│   │           ├── standard_fonts
+│   │           ├── types
+│   │           │   ├── src
+│   │           │   │   ├── display
+│   │           │   │   │   └── editor
+│   │           │   │   └── shared
+│   │           │   └── web
+│   │           ├── wasm
+│   │           └── web
+│   │               └── images
+│   ├── pdfjs-dist
+│   │   ├── build
+│   │   ├── cmaps
+│   │   ├── iccs
+│   │   ├── image_decoders
+│   │   ├── legacy
+│   │   │   ├── build
+│   │   │   ├── image_decoders
+│   │   │   └── web
+│   │   │       └── images
+│   │   ├── node_modules
+│   │   │   └── @napi-rs
+│   │   │       ├── canvas
+│   │   │       └── canvas-darwin-x64
+│   │   ├── standard_fonts
+│   │   ├── types
+│   │   │   ├── src
+│   │   │   │   ├── display
+│   │   │   │   │   └── editor
+│   │   │   │   │       └── drawers
+│   │   │   │   └── shared
+│   │   │   └── web
+│   │   ├── wasm
+│   │   └── web
+│   │       └── images
+│   ├── picocolors
+│   ├── picomatch
+│   │   └── lib
+│   ├── possible-typed-array-names
+│   │   └── test
+│   ├── postcss
+│   │   └── lib
+│   ├── prebuild-install
+│   ├── prelude-ls
+│   │   └── lib
+│   ├── progress
+│   │   └── lib
+│   ├── prop-types
+│   │   └── lib
+│   ├── property-information
+│   │   └── lib
+│   │       └── util
+│   ├── proto3-json-serializer
+│   │   └── build
+│   │       └── src
+│   ├── protobufjs
+│   │   ├── dist
+│   │   │   ├── light
+│   │   │   └── minimal
+│   │   ├── ext
+│   │   │   ├── debug
+│   │   │   └── descriptor
+│   │   ├── google
+│   │   │   ├── api
+│   │   │   └── protobuf
+│   │   ├── scripts
+│   │   └── src
+│   │       ├── rpc
+│   │       └── util
+│   ├── pump
+│   ├── punycode
+│   ├── qs
+│   │   ├── dist
+│   │   ├── lib
+│   │   └── test
+│   ├── queue-microtask
+│   ├── rc
+│   │   ├── lib
+│   │   ├── node_modules
+│   │   │   └── strip-json-comments
+│   │   └── test
+│   ├── react
+│   │   └── cjs
+│   ├── react-dom
+│   │   └── cjs
+│   ├── react-icons
+│   │   ├── ai
+│   │   ├── bi
+│   │   ├── bs
+│   │   ├── cg
+│   │   ├── ci
+│   │   ├── di
+│   │   ├── fa
+│   │   ├── fa6
+│   │   ├── fc
+│   │   ├── fi
+│   │   ├── gi
+│   │   ├── go
+│   │   ├── gr
+│   │   ├── hi
+│   │   ├── hi2
+│   │   ├── im
+│   │   ├── io
+│   │   ├── io5
+│   │   ├── lia
+│   │   ├── lib
+│   │   ├── lu
+│   │   ├── md
+│   │   ├── pi
+│   │   ├── ri
+│   │   ├── rx
+│   │   ├── si
+│   │   ├── sl
+│   │   ├── tb
+│   │   ├── tfi
+│   │   ├── ti
+│   │   ├── vsc
+│   │   └── wi
+│   ├── react-is
+│   │   ├── cjs
+│   │   └── umd
+│   ├── react-markdown
+│   │   └── lib
+│   ├── react-remove-scroll
+│   │   ├── UI
+│   │   ├── dist
+│   │   │   ├── es2015
+│   │   │   ├── es2019
+│   │   │   └── es5
+│   │   └── sidecar
+│   ├── react-remove-scroll-bar
+│   │   ├── constants
+│   │   └── dist
+│   │       ├── es2015
+│   │       ├── es2019
+│   │       └── es5
+│   ├── react-style-singleton
+│   │   └── dist
+│   │       ├── es2015
+│   │       ├── es2019
+│   │       └── es5
+│   ├── readable-stream
+│   │   └── lib
+│   │       └── internal
+│   │           └── streams
+│   ├── reflect.getprototypeof
+│   │   └── test
+│   ├── regenerator-runtime
+│   ├── regexp.prototype.flags
+│   │   └── test
+│   ├── rehype-raw
+│   │   └── lib
+│   ├── remark-gfm
+│   │   └── lib
+│   ├── remark-parse
+│   │   └── lib
+│   ├── remark-rehype
+│   │   └── lib
+│   ├── remark-stringify
+│   │   └── lib
+│   ├── require-directory
+│   ├── resolve
+│   │   ├── bin
+│   │   ├── example
+│   │   ├── lib
+│   │   └── test
+│   │       ├── dotdot
+│   │       │   └── abc
+│   │       ├── module_dir
+│   │       │   ├── xmodules
+│   │       │   │   └── aaa
+│   │       │   ├── ymodules
+│   │       │   │   └── aaa
+│   │       │   └── zmodules
+│   │       │       └── bbb
+│   │       ├── node_path
+│   │       │   ├── x
+│   │       │   │   ├── aaa
+│   │       │   │   └── ccc
+│   │       │   └── y
+│   │       │       ├── bbb
+│   │       │       └── ccc
+│   │       ├── pathfilter
+│   │       │   └── deep_ref
+│   │       ├── precedence
+│   │       │   ├── aaa
+│   │       │   └── bbb
+│   │       ├── resolver
+│   │       │   ├── baz
+│   │       │   ├── browser_field
+│   │       │   ├── dot_main
+│   │       │   ├── dot_slash_main
+│   │       │   ├── false_main
+│   │       │   ├── incorrect_main
+│   │       │   ├── invalid_main
+│   │       │   ├── multirepo
+│   │       │   │   └── packages
+│   │       │   │       ├── package-a
+│   │       │   │       └── package-b
+│   │       │   ├── nested_symlinks
+│   │       │   │   └── mylib
+│   │       │   ├── other_path
+│   │       │   │   └── lib
+│   │       │   ├── quux
+│   │       │   │   └── foo
+│   │       │   ├── same_names
+│   │       │   │   └── foo
+│   │       │   ├── symlinked
+│   │       │   │   ├── _
+│   │       │   │   │   ├── node_modules
+│   │       │   │   │   └── symlink_target
+│   │       │   │   └── package
+│   │       │   └── without_basedir
+│   │       └── shadowed_core
+│   │           └── node_modules
+│   │               └── util
+│   ├── resolve-from
+│   ├── resolve-pkg-maps
+│   │   └── dist
+│   ├── retry
+│   │   ├── example
+│   │   └── lib
+│   ├── retry-request
+│   ├── reusify
+│   │   └── benchmarks
+│   ├── rimraf
+│   │   └── dist
+│   │       ├── commonjs
+│   │       └── esm
+│   ├── run-parallel
+│   ├── safe-array-concat
+│   │   └── test
+│   ├── safe-buffer
+│   ├── safe-push-apply
+│   │   └── test
+│   ├── safe-regex-test
+│   │   └── test
+│   ├── sax
+│   │   └── lib
+│   ├── scheduler
+│   │   └── cjs
+│   ├── seedrandom
+│   │   ├── coverage
+│   │   │   └── lcov-report
+│   │   │       └── seedrandom
+│   │   │           └── lib
+│   │   └── lib
+│   ├── semver
+│   │   └── bin
+│   ├── set-blocking
+│   ├── set-function-length
+│   ├── set-function-name
+│   ├── set-proto
+│   │   └── test
+│   ├── sharp
+│   │   ├── install
+│   │   ├── lib
+│   │   ├── node_modules
+│   │   │   └── semver
+│   │   │       ├── bin
+│   │   │       ├── classes
+│   │   │       ├── functions
+│   │   │       ├── internal
+│   │   │       └── ranges
+│   │   └── src
+│   ├── shebang-command
+│   ├── shebang-regex
+│   ├── side-channel
+│   │   └── test
+│   ├── side-channel-list
+│   │   └── test
+│   ├── side-channel-map
+│   │   └── test
+│   ├── side-channel-weakmap
+│   │   └── test
+│   ├── signal-exit
+│   │   └── dist
+│   │       ├── cjs
+│   │       └── mjs
+│   ├── simple-concat
+│   │   └── test
+│   ├── simple-get
+│   ├── sonner
+│   │   └── dist
+│   ├── source-map-js
+│   │   └── lib
+│   ├── space-separated-tokens
+│   ├── sprintf-js
+│   │   ├── demo
+│   │   ├── dist
+│   │   ├── src
+│   │   └── test
+│   ├── stable-hash
+│   │   └── dist
+│   ├── stop-iteration-iterator
+│   │   └── test
+│   ├── stream-events
+│   ├── stream-shift
+│   ├── string-width
+│   ├── string-width-cjs
+│   │   └── node_modules
+│   │       ├── ansi-regex
+│   │       ├── emoji-regex
+│   │       │   └── es2015
+│   │       └── strip-ansi
+│   ├── string.prototype.includes
+│   │   └── tests
+│   ├── string.prototype.matchall
+│   │   └── test
+│   ├── string.prototype.repeat
+│   │   └── tests
+│   ├── string.prototype.trim
+│   │   └── test
+│   ├── string.prototype.trimend
+│   │   └── test
+│   ├── string.prototype.trimstart
+│   │   └── test
+│   ├── string_decoder
+│   │   └── lib
+│   ├── stringify-entities
+│   │   └── lib
+│   │       ├── constant
+│   │       └── util
+│   ├── strip-ansi
+│   ├── strip-ansi-cjs
+│   │   └── node_modules
+│   │       └── ansi-regex
+│   ├── strip-bom
+│   ├── strip-json-comments
+│   ├── strnum
+│   ├── stubs
+│   ├── style-to-js
+│   │   ├── cjs
+│   │   ├── src
+│   │   └── umd
+│   ├── style-to-object
+│   │   ├── cjs
+│   │   ├── dist
+│   │   ├── esm
+│   │   └── src
+│   ├── styled-jsx
+│   │   ├── dist
+│   │   │   ├── babel
+│   │   │   ├── index
+│   │   │   └── webpack
+│   │   └── lib
+│   ├── supports-color
+│   ├── supports-preserve-symlinks-flag
+│   │   └── test
+│   ├── tabbable
+│   │   ├── dist
+│   │   └── src
+│   ├── tailwind-merge
+│   │   ├── dist
+│   │   │   └── es5
+│   │   └── src
+│   │       └── lib
+│   ├── tailwindcss
+│   │   └── dist
+│   ├── tapable
+│   │   └── lib
+│   ├── tar
+│   │   ├── lib
+│   │   └── node_modules
+│   │       ├── chownr
+│   │       ├── minipass
+│   │       └── yallist
+│   ├── tar-fs
+│   │   └── test
+│   │       └── fixtures
+│   │           ├── a
+│   │           ├── b
+│   │           │   └── a
+│   │           ├── d
+│   │           │   ├── sub-dir
+│   │           │   └── sub-files
+│   │           └── e
+│   │               └── directory
+│   ├── tar-stream
+│   ├── teeny-request
+│   │   └── build
+│   │       └── src
+│   ├── tesseract.js
+│   │   ├── dist
+│   │   ├── docs
+│   │   │   └── images
+│   │   ├── examples
+│   │   │   ├── browser
+│   │   │   └── node
+│   │   ├── node_modules
+│   │   │   └── node-fetch
+│   │   │       └── lib
+│   │   ├── scripts
+│   │   └── src
+│   │       ├── constants
+│   │       ├── utils
+│   │       ├── worker
+│   │       │   ├── browser
+│   │       │   └── node
+│   │       └── worker-script
+│   │           ├── browser
+│   │           ├── constants
+│   │           ├── node
+│   │           └── utils
+│   ├── tesseract.js-core
+│   ├── tinyglobby
+│   │   ├── dist
+│   │   └── node_modules
+│   │       ├── fdir
+│   │       │   └── dist
+│   │       └── picomatch
+│   │           └── lib
+│   ├── to-regex-range
+│   ├── tr46
+│   │   └── lib
+│   ├── trim-lines
+│   ├── trough
+│   │   └── lib
+│   ├── ts-api-utils
+│   │   └── lib
+│   ├── tsconfig-paths
+│   │   ├── lib
+│   │   │   └── __tests__
+│   │   │       └── data
+│   │   ├── node_modules
+│   │   │   └── json5
+│   │   │       ├── dist
+│   │   │       └── lib
+│   │   └── src
+│   │       └── __tests__
+│   │           └── data
+│   ├── tslib
+│   │   └── modules
+│   ├── tunnel-agent
+│   ├── tw-animate-css
+│   │   └── dist
+│   ├── type-check
+│   │   └── lib
+│   ├── typed-array-buffer
+│   │   └── test
+│   ├── typed-array-byte-length
+│   │   └── test
+│   ├── typed-array-byte-offset
+│   │   └── test
+│   ├── typed-array-length
+│   │   └── test
+│   ├── typedarray
+│   │   ├── example
+│   │   └── test
+│   │       └── server
+│   ├── typescript
+│   │   ├── bin
+│   │   └── lib
+│   │       ├── cs
+│   │       ├── de
+│   │       ├── es
+│   │       ├── fr
+│   │       ├── it
+│   │       ├── ja
+│   │       ├── ko
+│   │       ├── pl
+│   │       ├── pt-br
+│   │       ├── ru
+│   │       ├── tr
+│   │       ├── zh-cn
+│   │       └── zh-tw
+│   ├── typescript-eslint
+│   │   └── dist
+│   ├── unbox-primitive
+│   │   └── test
+│   ├── undici-types
+│   ├── unified
+│   │   └── lib
+│   ├── unist-util-is
+│   │   └── lib
+│   ├── unist-util-position
+│   │   └── lib
+│   ├── unist-util-stringify-position
+│   │   └── lib
+│   ├── unist-util-visit
+│   │   └── lib
+│   ├── unist-util-visit-parents
+│   │   └── lib
+│   ├── unrs-resolver
+│   ├── update-browserslist-db
+│   ├── uri-js
+│   │   └── dist
+│   │       ├── es5
+│   │       └── esnext
+│   │           └── schemes
+│   ├── url-template
+│   │   ├── lib
+│   │   ├── test
+│   │   └── uritemplate-test
+│   ├── use-callback-ref
+│   │   └── dist
+│   │       ├── es2015
+│   │       ├── es2019
+│   │       └── es5
+│   ├── use-sidecar
+│   │   └── dist
+│   │       ├── es2015
+│   │       ├── es2019
+│   │       └── es5
+│   ├── use-sync-external-store
+│   │   ├── cjs
+│   │   │   └── use-sync-external-store-shim
+│   │   └── shim
+│   ├── util-deprecate
+│   ├── uuid
+│   │   └── dist
+│   │       ├── bin
+│   │       ├── esm-browser
+│   │       ├── esm-node
+│   │       └── umd
+│   ├── vfile
+│   │   └── lib
+│   ├── vfile-location
+│   │   └── lib
+│   ├── vfile-message
+│   │   └── lib
+│   ├── wasm-feature-detect
+│   │   └── dist
+│   │       ├── cjs
+│   │       ├── esm
+│   │       └── umd
+│   ├── web-namespaces
+│   ├── web-streams-polyfill
+│   │   ├── dist
+│   │   │   └── types
+│   │   │       └── ts3.6
+│   │   ├── es2018
+│   │   ├── es6
+│   │   └── ponyfill
+│   │       ├── es2018
+│   │       └── es6
+│   ├── webidl-conversions
+│   │   └── lib
+│   ├── whatwg-url
+│   │   └── lib
+│   ├── which
+│   │   └── bin
+│   ├── which-boxed-primitive
+│   │   └── test
+│   ├── which-builtin-type
+│   │   └── test
+│   ├── which-collection
+│   │   └── test
+│   ├── which-typed-array
+│   │   └── test
+│   ├── wide-align
+│   │   └── node_modules
+│   │       ├── ansi-regex
+│   │       ├── emoji-regex
+│   │       │   └── es2015
+│   │       ├── string-width
+│   │       └── strip-ansi
+│   ├── word-wrap
+│   ├── wrap-ansi
+│   │   └── node_modules
+│   │       └── ansi-styles
+│   ├── wrap-ansi-cjs
+│   │   └── node_modules
+│   │       ├── ansi-regex
+│   │       ├── emoji-regex
+│   │       │   └── es2015
+│   │       ├── string-width
+│   │       └── strip-ansi
+│   ├── wrappy
+│   ├── ws
+│   │   └── lib
+│   ├── y18n
+│   │   └── build
+│   │       └── lib
+│   │           └── platform-shims
+│   ├── yallist
+│   ├── yargs
+│   │   ├── build
+│   │   │   └── lib
+│   │   │       ├── typings
+│   │   │       └── utils
+│   │   ├── helpers
+│   │   ├── lib
+│   │   │   └── platform-shims
+│   │   ├── locales
+│   │   └── node_modules
+│   │       ├── ansi-regex
+│   │       ├── emoji-regex
+│   │       │   └── es2015
+│   │       ├── string-width
+│   │       └── strip-ansi
+│   ├── yargs-parser
+│   │   └── build
+│   │       └── lib
+│   ├── yocto-queue
+│   ├── youtube-transcript
+│   │   └── dist
+│   ├── ytdl-core
+│   │   ├── lib
+│   │   └── typings
+│   ├── zlibjs
+│   │   └── bin
+│   ├── zod
+│   │   ├── locales
+│   │   ├── mini
+│   │   ├── src
+│   │   │   ├── locales
+│   │   │   ├── mini
+│   │   │   ├── v3
+│   │   │   │   ├── benchmarks
+│   │   │   │   ├── helpers
+│   │   │   │   ├── locales
+│   │   │   │   └── tests
+│   │   │   ├── v4
+│   │   │   │   ├── classic
+│   │   │   │   │   └── tests
+│   │   │   │   ├── core
+│   │   │   │   │   └── tests
+│   │   │   │   │       └── locales
+│   │   │   │   ├── locales
+│   │   │   │   └── mini
+│   │   │   │       └── tests
+│   │   │   └── v4-mini
+│   │   ├── v3
+│   │   │   ├── helpers
+│   │   │   └── locales
+│   │   ├── v4
+│   │   │   ├── classic
+│   │   │   ├── core
+│   │   │   ├── locales
+│   │   │   └── mini
+│   │   └── v4-mini
+│   ├── zod-validation-error
+│   │   ├── v3
+│   │   └── v4
+│   └── zwitch
+├── public
+├── src
+│   ├── app
+│   │   ├── (dashboard)
+│   │   │   ├── exam-analytics
+│   │   │   └── pyp
+│   │   ├── api
+│   │   │   ├── ai
+│   │   │   │   ├── chat-continue
+│   │   │   │   ├── run
+│   │   │   │   └── save-output
+│   │   │   ├── aiAssistant
+│   │   │   ├── analytics
+│   │   │   │   ├── chapters
+│   │   │   │   ├── practice-set
+│   │   │   │   └── topics
+│   │   │   ├── chapter-tree
+│   │   │   │   ├── generate
+│   │   │   │   └── preview
+│   │   │   ├── concept-ai
+│   │   │   │   ├── explanation
+│   │   │   │   └── generate
+│   │   │   ├── content
+│   │   │   │   └── save-to-file
+│   │   │   ├── contentgenerator
+│   │   │   ├── fetch-transcript
+│   │   │   ├── index-content
+│   │   │   ├── parse-pdf
+│   │   │   ├── pyp
+│   │   │   │   ├── ai-map
+│   │   │   │   ├── analyse
+│   │   │   │   │   ├── get-all
+│   │   │   │   │   └── save
+│   │   │   │   ├── auto-reconstruct
+│   │   │   │   ├── delete
+│   │   │   │   ├── extract
+│   │   │   │   ├── extract-one
+│   │   │   │   ├── extract-topics
+│   │   │   │   ├── get-reconstructed
+│   │   │   │   ├── heatmap
+│   │   │   │   ├── list
+│   │   │   │   ├── split
+│   │   │   │   │   ├── improve
+│   │   │   │   │   └── save
+│   │   │   │   ├── topic-index
+│   │   │   │   │   └── save
+│   │   │   │   └── upload
+│   │   │   ├── pypHierarchy
+│   │   │   ├── rag-query
+│   │   │   ├── reindex-content
+│   │   │   ├── request-transcript
+│   │   │   ├── searchchaptervideos
+│   │   │   ├── student
+│   │   │   │   └── chapter-tree
+│   │   │   ├── suggest-subjects
+│   │   │   ├── test
+│   │   │   └── test-openai-file
+│   │   ├── chapters
+│   │   ├── concept
+│   │   │   └── [conceptId]
+│   │   ├── content
+│   │   ├── courses
+│   │   ├── levels
+│   │   ├── prompts
+│   │   ├── subjects
+│   │   ├── test-split
+│   │   ├── tree
+│   │   └── youtube-finder
+│   ├── components
+│   │   ├── analytics
+│   │   ├── content
+│   │   ├── layout
+│   │   ├── pyp
+│   │   ├── student
+│   │   ├── tree
+│   │   │   └── components
+│   │   └── ui
+│   ├── lib
+│   │   ├── ai
+│   │   │   ├── assistants
+│   │   │   ├── prompts
+│   │   │   └── utils
+│   │   ├── preprocess
+│   │   └── tree
+│   └── types
+├── supabase
+│   └── functions
+└── transcriber-service
+    └── node_modules
+        ├── accepts
+        ├── array-flatten
+        ├── body-parser
+        │   └── lib
+        │       └── types
+        ├── bytes
+        ├── call-bind-apply-helpers
+        │   └── test
+        ├── call-bound
+        │   └── test
+        ├── content-disposition
+        ├── content-type
+        ├── cookie
+        ├── cookie-signature
+        ├── cors
+        │   └── lib
+        ├── debug
+        │   └── src
+        ├── depd
+        │   └── lib
+        │       └── browser
+        ├── destroy
+        ├── dotenv
+        │   └── lib
+        ├── dunder-proto
+        │   └── test
+        ├── ee-first
+        ├── encodeurl
+        ├── es-define-property
+        │   └── test
+        ├── es-errors
+        │   └── test
+        ├── es-object-atoms
+        │   └── test
+        ├── escape-html
+        ├── etag
+        ├── express
+        │   └── lib
+        │       ├── middleware
+        │       └── router
+        ├── finalhandler
+        ├── forwarded
+        ├── fresh
+        ├── function-bind
+        │   └── test
+        ├── get-intrinsic
+        │   └── test
+        ├── get-proto
+        │   └── test
+        ├── gopd
+        │   └── test
+        ├── has-symbols
+        │   └── test
+        │       └── shams
+        ├── hasown
+        ├── http-errors
+        ├── iconv-lite
+        │   ├── encodings
+        │   │   └── tables
+        │   └── lib
+        ├── inherits
+        ├── ipaddr.js
+        │   └── lib
+        ├── math-intrinsics
+        │   ├── constants
+        │   └── test
+        ├── media-typer
+        ├── merge-descriptors
+        ├── methods
+        ├── mime
+        │   └── src
+        ├── mime-db
+        ├── mime-types
+        ├── ms
+        ├── negotiator
+        │   └── lib
+        ├── node-fetch
+        │   └── lib
+        ├── object-assign
+        ├── object-inspect
+        │   ├── example
+        │   └── test
+        │       └── browser
+        ├── on-finished
+        ├── parseurl
+        ├── path-to-regexp
+        ├── proxy-addr
+        ├── qs
+        │   ├── dist
+        │   ├── lib
+        │   └── test
+        ├── range-parser
+        ├── raw-body
+        ├── safe-buffer
+        ├── safer-buffer
+        ├── send
+        │   └── node_modules
+        │       ├── encodeurl
+        │       └── ms
+        ├── serve-static
+        ├── setprototypeof
+        │   └── test
+        ├── side-channel
+        │   └── test
+        ├── side-channel-list
+        │   └── test
+        ├── side-channel-map
+        │   └── test
+        ├── side-channel-weakmap
+        │   └── test
+        ├── statuses
+        ├── toidentifier
+        ├── tr46
+        │   └── lib
+        ├── type-is
+        ├── unpipe
+        ├── utils-merge
+        ├── vary
+        ├── webidl-conversions
+        │   └── lib
+        └── whatwg-url
+            └── lib
+
+4611 directories

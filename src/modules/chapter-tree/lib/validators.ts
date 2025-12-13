@@ -1,4 +1,4 @@
-import { FlatNode } from "./types";
+import type { FlatDbNode as FlatNode } from "../types";
 
 export function validateTree(nodes: FlatNode[]) {
   if (!nodes.length) return { ok: false, error: "Tree is empty" };

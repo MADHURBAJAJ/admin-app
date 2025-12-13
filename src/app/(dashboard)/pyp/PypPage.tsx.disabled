@@ -1,0 +1,218 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { supabase } from "@/lib/supabaseClient";
+import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
+
+import UploadTab from "@/components/pyp/UploadTab";
+import PapersTab from "@/components/pyp/PapersTab";
+import ExtractTab from "@/components/pyp/ExtractTab";
+import SplitTab from "@/components/pyp/SplitTab";
+import MapTab from "@/components/pyp/MapTab";
+import HeatmapTab from "@/components/pyp/HeatmapTab";
+
+const normalize = (rows: any[] = [], key: string) =>
+  rows.map((r) => ({ id: r.id as string, name: r[key] as string }));
+
+type SimpleItem = { id: string; name: string };
+
+export default function PypPage() {
+  const [courses, setCourses] = useState<SimpleItem[]>([]);
+  const [levels, setLevels] = useState<SimpleItem[]>([]);
+  const [groups, setGroups] = useState<SimpleItem[]>([]);
+  const [papers, setPapers] = useState<SimpleItem[]>([]);
+  const [subjects, setSubjects] = useState<SimpleItem[]>([]);
+
+  const [courseId, setCourseId] = useState("");
+  const [levelId, setLevelId] = useState("");
+  const [groupId, setGroupId] = useState("");
+  const [paperId, setPaperId] = useState("");
+  const [subjectId, setSubjectId] = useState("");
+
+  /* ------------------------ Load Courses ------------------------ */
+  useEffect(() => {
+    const loadCourses = async () => {
+      const { data, error } = await supabase.from("courses").select("*");
+      if (error) {
+        console.error("Error loading courses:", error.message);
+        return;
+      }
+      setCourses(normalize(data || [], "course_name"));
+    };
+
+    loadCourses();
+  }, []);
+
+  /* ------------------------ Hierarchy Handlers ------------------------ */
+
+  const handleCourseChange = async (cid: string) => {
+    setCourseId(cid);
+    setLevelId("");
+    setGroupId("");
+    setPaperId("");
+    setSubjectId("");
+    setLevels([]);
+    setGroups([]);
+    setPapers([]);
+    setSubjects([]);
+
+    if (!cid) return;
+
+    const res = await fetch(`/api/pypHierarchy?course_id=${cid}`);
+    const json = await res.json();
+    setLevels(normalize(json.levels || [], "name"));
+  };
+
+  const handleLevelChange = async (lid: string) => {
+    setLevelId(lid);
+    setGroupId("");
+    setPaperId("");
+    setSubjectId("");
+    setGroups([]);
+    setPapers([]);
+    setSubjects([]);
+
+    if (!courseId || !lid) return;
+
+    const res = await fetch(
+      `/api/pypHierarchy?course_id=${courseId}&level_id=${lid}`
+    );
+    const json = await res.json();
+    setGroups(normalize(json.groups || [], "name"));
+  };
+
+  const handleGroupChange = async (gid: string) => {
+    setGroupId(gid);
+    setPaperId("");
+    setSubjectId("");
+    setPapers([]);
+    setSubjects([]);
+
+    if (!courseId || !levelId || !gid) return;
+
+    const res = await fetch(
+      `/api/pypHierarchy?course_id=${courseId}&level_id=${levelId}&group_id=${gid}`
+    );
+    const json = await res.json();
+    setPapers(normalize(json.papers || [], "name"));
+  };
+
+  const handlePaperChange = async (pid: string) => {
+    setPaperId(pid);
+    setSubjectId("");
+    setSubjects([]);
+
+    if (!courseId || !levelId || !groupId || !pid) return;
+
+    const res = await fetch(
+      `/api/pypHierarchy?course_id=${courseId}&level_id=${levelId}&group_id=${groupId}&paper_id=${pid}`
+    );
+
+    const json = await res.json();
+    setSubjects(normalize(json.subjects || [], "name"));
+  };
+
+  const handleSubjectChange = (sid: string) => {
+    setSubjectId(sid);
+  };
+
+  /* ------------------------ Validation ------------------------ */
+  const validateHierarchy = () => {
+    if (!courseId) return alert("Course required"), false;
+    if (levels.length > 0 && !levelId) return alert("Level required"), false;
+    if (groups.length > 0 && !groupId) return alert("Group required"), false;
+
+    const paperExists = papers.length > 0;
+    const subjectExists = subjects.length > 0;
+
+    if (paperExists && subjectExists && !paperId && !subjectId)
+      return alert("Select Paper OR Subject"), false;
+
+    if (paperExists && !paperId && !subjectExists)
+      return alert("Paper required"), false;
+
+    if (subjectExists && !subjectId && !paperExists)
+      return alert("Subject required"), false;
+
+    return true;
+  };
+
+  const sharedProps = {
+  courses,
+  levels,
+  groups,
+  papers,
+  subjects,
+
+  courseId,
+  levelId,
+  groupId,
+  paperId,
+  subjectId,
+
+  // NEW names (for PapersTab)
+  onCourseChangeAction: handleCourseChange,
+  onLevelChangeAction: handleLevelChange,
+  onGroupChangeAction: handleGroupChange,
+  onPaperChangeAction: handlePaperChange,
+  onSubjectChangeAction: handleSubjectChange,
+
+  // OLD names (for UploadTab, ExtractTab, MapTab, HeatmapTab)
+  onCourseChange: handleCourseChange,
+  onLevelChange: handleLevelChange,
+  onGroupChange: handleGroupChange,
+  onPaperChange: handlePaperChange,
+  onSubjectChange: handleSubjectChange,
+};
+
+
+  /* ------------------------ UI ------------------------ */
+
+  return (
+    <div className="p-6 space-y-6">
+      <h1 className="text-3xl font-bold">📚 Past Year Papers Dashboard</h1>
+
+      <Tabs defaultValue="upload">
+        <TabsList className="grid grid-cols-6">
+          <TabsTrigger value="upload">Upload</TabsTrigger>
+          <TabsTrigger value="papers">Papers</TabsTrigger>
+          <TabsTrigger value="extract">Extract</TabsTrigger>
+          <TabsTrigger value="split">Split</TabsTrigger>
+          <TabsTrigger value="map">Map</TabsTrigger>
+          <TabsTrigger value="heatmap">Heatmap</TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="upload">
+          <UploadTab {...sharedProps} validateHierarchy={validateHierarchy} />
+        </TabsContent>
+
+        <TabsContent value="papers">
+          <PapersTab {...sharedProps} />
+        </TabsContent>
+
+        <TabsContent value="extract">
+          <ExtractTab {...sharedProps} validateHierarchy={validateHierarchy} />
+        </TabsContent>
+
+        <TabsContent value="split">
+          {paperId ? (
+            <SplitTab paperId={paperId} />
+          ) : (
+            <div className="text-xs text-muted-foreground p-4">
+              Select a paper above to start splitting.
+            </div>
+          )}
+        </TabsContent>
+
+        <TabsContent value="map">
+          <MapTab {...sharedProps} validateHierarchy={validateHierarchy} />
+        </TabsContent>
+
+        <TabsContent value="heatmap">
+          <HeatmapTab {...sharedProps} validateHierarchy={validateHierarchy} />
+        </TabsContent>
+      </Tabs>
+    </div>
+  );
+}
+

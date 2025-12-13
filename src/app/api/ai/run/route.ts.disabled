@@ -1,385 +1,489 @@
-import { NextResponse } from "next/server";
-import OpenAI from "openai";
-import { createClient } from "@supabase/supabase-js";
-
 export const runtime = "nodejs";
 
-/* ----------------------------------------------------
-   SUPABASE
----------------------------------------------------- */
+import { NextResponse } from "next/server";
+import { OpenAI } from "openai";
+import { createClient } from "@supabase/supabase-js";
+import fs from "fs";
+import path from "path";
+
+// ----------------------------------------------------------
+// 🔧 ENV + CLIENTS
+// ----------------------------------------------------------
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
   process.env.SUPABASE_SERVICE_ROLE_KEY!
 );
 
-/* ----------------------------------------------------
-   OPENAI CLIENT
----------------------------------------------------- */
 const openai = new OpenAI({
   apiKey: process.env.OPENAI_API_KEY!,
 });
 
-/* ----------------------------------------------------
-   MODELS & LIMITS
----------------------------------------------------- */
-const VALID_MODELS = new Set([
-  "gpt-4o",
-  "gpt-4o-mini",
-  "gpt-4o-reasoning",
-  "gpt-4.1",
-  "gpt-4.1-mini",
-  "o3-mini",
-  "o1-mini",
-]);
+// ----------------------------------------------------------
+// 🧩 Types
+// ----------------------------------------------------------
+type SelectedResource = {
+  id: string;
+  title: string | null;
+  content_type: string | null;
+  file_path: string | null;
+  storage_path?: string | null;
+  file_url?: string | null;
+  extracted_text: string | null;      // PDF / doc text
+  transcript_text?: string | null;    // YouTube transcript
+};
 
-// main “generation” model (per-chunk)
-const DEFAULT_CHUNK_MODEL = "gpt-4o-mini";
-// final merge model – can be same or slightly stronger
-const DEFAULT_MERGE_MODEL = "gpt-4o-mini";
-
-// ~ rough word-based “budget”
-const BASE_CHUNK_WORDS = 350;          // size of each chunk
-const MAX_GENERATION_CHUNKS = 24;      // if > this, we auto-summarise first
-
-function safeModel(model: any, fallback: string): string {
-  if (typeof model === "string" && VALID_MODELS.has(model)) {
-    return model;
-  }
-  console.log("⚠️ Invalid model found in DB:", model, " -> Using fallback", fallback);
-  return fallback;
-}
-
-/* ----------------------------------------------------
-   CHUNKING FUNCTION
----------------------------------------------------- */
-function chunkText(text: string, maxWords = BASE_CHUNK_WORDS): string[] {
-  const words = text.split(/\s+/).filter(Boolean);
+// ----------------------------------------------------------
+// 🔧 Helper: Chunk long text
+// ----------------------------------------------------------
+function chunkText(text: string, chunkSize = 8000): string[] {
   const chunks: string[] = [];
-  for (let i = 0; i < words.length; i += maxWords) {
-    chunks.push(words.slice(i, i + maxWords).join(" "));
+  let index = 0;
+
+  while (index < text.length) {
+    chunks.push(text.slice(index, index + chunkSize));
+    index += chunkSize;
   }
+
   return chunks;
 }
 
-/* ----------------------------------------------------
-   RUN 1 CHUNK (generic)
----------------------------------------------------- */
-async function runChunk(prompt: string, model: string) {
-  const completion = await openai.responses.create({
-    model,
-    input: [
-      {
-        role: "user",
-        content: [{ type: "input_text", text: prompt }],
-      },
-    ],
+// ----------------------------------------------------------
+// 🔧 Upload text chunk to OpenAI
+// ----------------------------------------------------------
+async function uploadTextChunkAsFile(
+  text: string,
+  resourceId: string,
+  chunkIndex: number
+) {
+  const tmpPath = path.join(
+    "/tmp",
+    `${resourceId}_chunk_${chunkIndex}_${Date.now()}.txt`
+  );
+
+  fs.writeFileSync(tmpPath, text, "utf8");
+
+  console.log(
+    `     ▸ [CHUNK FILE] Saved chunk ${chunkIndex} for resource ${resourceId} to: ${tmpPath}`
+  );
+
+  const uploaded = await openai.files.create({
+    file: fs.createReadStream(tmpPath),
+    purpose: "assistants",
   });
 
-  return completion.output_text;
+  console.log(
+    `📤 [CHUNK FILE] Uploaded chunk ${chunkIndex} → OpenAI File ID: ${uploaded.id}`
+  );
+
+  return uploaded.id;
 }
 
-/* ----------------------------------------------------
-   SUMMARISE TEXT FOR DOWNSTREAM USE
----------------------------------------------------- */
-async function summariseForPipeline(opts: {
-  text: string;
-  template: any;
-  hierarchy: any;
-  resourceSummary: string;
-  model: string;
-  chunkIndex: number;
-  totalChunks: number;
-}) {
-  const { text, template, hierarchy, resourceSummary, model, chunkIndex, totalChunks } =
-    opts;
+// ----------------------------------------------------------
+// 🔧 Upload Supabase file
+// ----------------------------------------------------------
+async function uploadSupabaseFile(file_path: string, resourceId: string) {
+  console.log(`📦 [FILE] Downloading from Supabase: ${file_path}`);
 
-  const prompt = `
-You are preprocessing a large chapter document for downstream AI generation.
+  const { data: stream, error } = await supabase.storage
+    .from("chapter_contents")
+    .download(file_path);
 
-Goal:
-- Summarise this chunk into a compact, information-dense version.
-- Preserve ALL important concepts, definitions, formulas, examples and exam-relevant points.
-- Remove fluff, repeated sentences, greetings, etc.
-- Keep the structure logical and easy to merge with other summaries.
+  if (error || !stream) {
+    console.error("❌ [FILE] Supabase download FAILED:", error);
+    return null;
+  }
 
-=== CONTEXT ===
-System intent:
-${template.system_prompt}
+  const ext = path.extname(file_path) || ".pdf";
+  const buffer = Buffer.from(await stream.arrayBuffer());
+  const tmpPath = path.join("/tmp", `${resourceId}_${Date.now()}${ext}`);
 
-User intent:
-${template.user_prompt}
+  fs.writeFileSync(tmpPath, buffer);
+  console.log("     ▸ [FILE] Saved temp binary file:", tmpPath);
 
-=== HIERARCHY CONTEXT (JSON) ===
-${JSON.stringify(hierarchy, null, 2)}
-
-=== RESOURCE TITLES ===
-${resourceSummary}
-
-=== CHUNK TO SUMMARISE (${chunkIndex + 1}/${totalChunks}) ===
-${text}
-
-IMPORTANT:
-- Output should be plain text (no markdown, no JSON).
-- Focus on compressing while preserving meaning.
-`;
-
-  return runChunk(prompt, model);
-}
-
-/* ----------------------------------------------------
-   MERGE CHUNKS TO FINAL ANSWER
----------------------------------------------------- */
-async function mergeOutputs(outputs: string[], template: any, model: string) {
-  const mergePrompt = `
-You will receive multiple partial outputs generated from different chunks of a large chapter.
-
-Goal:
-- Merge and combine them into ONE final, coherent response.
-- Follow the format and structure implied by the following user_prompt.
-- Remove duplicates, fix ordering, and ensure the final output reads like one continuous, well-written response.
-
-=== FORMAT / INSTRUCTIONS (user_prompt) ===
-${template.user_prompt}
-
-=== PARTIAL OUTPUTS TO MERGE ===
-${outputs.map((o, i) => `PART ${i + 1}:\n${o}`).join("\n\n")}
-
-IMPORTANT:
-- Do NOT add any explanation outside the required format.
-- Do NOT mention "parts" or "chunks".
-- Just return the final merged output.
-`;
-
-  const completion = await openai.responses.create({
-    model,
-    input: [
-      {
-        role: "user",
-        content: [{ type: "input_text", text: mergePrompt }],
-      },
-    ],
+  const uploaded = await openai.files.create({
+    file: fs.createReadStream(tmpPath),
+    purpose: "assistants",
   });
 
-  return completion.output_text;
+  console.log("📤 [FILE] Uploaded file → OpenAI File ID:", uploaded.id);
+  return uploaded.id;
 }
 
-/* ====================================================
-   MAIN API
-==================================================== */
+// ==========================================================
+// 🚀 MAIN API ROUTE
+// ==========================================================
 export async function POST(req: Request) {
+  const start = Date.now();
+
   try {
-    console.log("🔥 /api/ai/run HIT");
+    // ------------------------------------------------------
+    // 🔍 Read body + stream toggle
+    // ------------------------------------------------------
+    const { searchParams } = new URL(req.url);
+    const streamResponse = searchParams.get("stream") === "true";
 
     const body = await req.json();
-    const { purpose, content_id, hierarchy, resources = [] } = body;
 
-    // 0️⃣ Purpose is required – rest is flexible
-    if (!purpose) {
-      return NextResponse.json(
-        { error: "Missing field: purpose" },
-        { status: 400 }
+    const {
+      prompt,
+      selectedResources,
+      chapter_id,
+      purpose,
+      pyp_id,
+      saveToDb, // currently unused but kept for future
+    } = body;
+
+    console.log("\n===============================================");
+    console.log("🔥 AI RUN STARTED (V2 Optimized)");
+    console.log("Purpose:", purpose);
+    console.log("Chapter:", chapter_id);
+    console.log("Resources:", selectedResources?.length || 0);
+    console.log("Stream response:", streamResponse);
+    console.log("===============================================\n");
+
+    if (!prompt || !selectedResources || !purpose) {
+      console.error(
+        "❌ Missing prompt, selectedResources, chapter_id or purpose"
       );
-    }
-
-    /* ----------------------------------------------------
-       1. Load Template
-    ---------------------------------------------------- */
-    const { data: template, error: templateErr } = await supabase
-      .from("ai_prompt_templates")
-      .select("*")
-      .eq("purpose_key", purpose)
-      .eq("is_active", true)
-      .single();
-
-    if (templateErr || !template) {
-      console.error("❌ Template error:", templateErr);
-      return NextResponse.json(
-        { error: "Template not found" },
-        { status: 400 }
-      );
-    }
-
-    const chunkModel = safeModel(template.model, DEFAULT_CHUNK_MODEL);
-    const mergeModel = safeModel(template.model, DEFAULT_MERGE_MODEL);
-
-    console.log("🧠 Chunk model:", chunkModel);
-    console.log("🧠 Merge model:", mergeModel);
-
-    /* ----------------------------------------------------
-       2. Load extracted_text IF content_id exists (PDF path)
-    ---------------------------------------------------- */
-    let extractedText = "";
-    let mainTitle = "Root Content";
-
-    if (content_id) {
-      const { data: contentData, error: contentErr } = await supabase
-        .from("contents")
-        .select("extracted_text,title")
-        .eq("id", content_id)
-        .single();
-
-      if (contentErr) {
-        console.warn("⚠️ Error loading main content:", contentErr.message);
-      }
-
-      extractedText = contentData?.extracted_text || "";
-      mainTitle = contentData?.title || "Root Content";
-
-      if (!extractedText) {
-        console.log("⚠️ No extracted_text for main content_id – relying on resources only.");
-      }
-    }
-
-    /* ----------------------------------------------------
-       3. Merge ALL Text (PDF + transcripts + AI text)
-    ---------------------------------------------------- */
-    let combinedText = "";
-
-    if (extractedText.trim()) {
-      combinedText += extractedText.trim() + "\n\n";
-    }
-
-    for (const r of resources) {
-      const extra =
-        r.extracted_text ||
-        r.transcript ||
-        r.ai_text ||
-        r.content ||
-        r.description ||
-        "";
-      if (extra && typeof extra === "string") {
-        combinedText += extra.trim() + "\n\n";
-      }
-    }
-
-    if (!combinedText.trim()) {
-      return NextResponse.json(
-        { error: "No usable text found in PDF or resources." },
-        { status: 400 }
-      );
-    }
-
-    /* ----------------------------------------------------
-       4. Initial chunking
-    ---------------------------------------------------- */
-    let chunks = chunkText(combinedText, BASE_CHUNK_WORDS);
-    console.log("✂️ Initial chunks:", chunks.length);
-
-    /* ----------------------------------------------------
-       5. Build resource summary (titles only)
-    ---------------------------------------------------- */
-    const resourceSummary = [
-      mainTitle,
-      ...resources.map((r: any) => r.title || "Resource"),
-    ]
-      .map((t: string, i: number) => `RESOURCE ${i + 1}: ${t}`)
-      .join("\n");
-
-    /* ----------------------------------------------------
-       6. If TOO MANY CHUNKS → summarise first
-    ---------------------------------------------------- */
-    if (chunks.length > MAX_GENERATION_CHUNKS) {
-      console.log(
-        `⚠️ Too many chunks (${chunks.length}) – running pre-summarisation pipeline…`
-      );
-
-      const summaryOutputs: string[] = [];
-
-      for (let i = 0; i < chunks.length; i++) {
-        console.log(`🟡 Summarising chunk ${i + 1}/${chunks.length}`);
-        const summary = await summariseForPipeline({
-          text: chunks[i],
-          template,
-          hierarchy,
-          resourceSummary,
-          model: chunkModel,
-          chunkIndex: i,
-          totalChunks: chunks.length,
-        });
-        summaryOutputs.push(summary);
-      }
-
-      const summarisedText = summaryOutputs.join("\n\n");
-      console.log("📉 Summarised text length (chars):", summarisedText.length);
-
-      // Re-chunk the summarised corpus for final generation
-      chunks = chunkText(summarisedText, BASE_CHUNK_WORDS);
-      console.log("✂️ Chunks after summarisation:", chunks.length);
-    }
-
-    /* ----------------------------------------------------
-       7. FINAL GENERATION – sequential over chunks
-    ---------------------------------------------------- */
-    const generatedChunks: string[] = [];
-
-    for (let i = 0; i < chunks.length; i++) {
-      const chunk = chunks[i];
-
-      const generationPrompt = `
-${template.system_prompt}
-
-${template.user_prompt}
-
-=== HIERARCHY CONTEXT (JSON) ===
-${JSON.stringify(hierarchy, null, 2)}
-
-=== RESOURCE TITLES ===
-${resourceSummary}
-
-=== CONTENT TO PROCESS (CHUNK ${i + 1}/${chunks.length}) ===
-${chunk}
-
-RULES:
-- Use ONLY this chunk's content plus hierarchy/context.
-- Never hallucinate beyond the given material.
-- Follow the output format requested in the instructions.
-- Do NOT mention chunks, splitting, or partial processing.
-`;
-
-      console.log(`🚀 Generating for chunk ${i + 1}/${chunks.length}`);
-      const out = await runChunk(generationPrompt, chunkModel);
-      generatedChunks.push(out);
-    }
-
-    /* ----------------------------------------------------
-       8. MERGE all generated outputs
-    ---------------------------------------------------- */
-    let finalOutput: string;
-
-    if (generatedChunks.length === 1) {
-      finalOutput = generatedChunks[0];
-    } else {
-      console.log("🧩 Merging", generatedChunks.length, "generated chunks…");
-      finalOutput = await mergeOutputs(generatedChunks, template, mergeModel);
-    }
-
-    return NextResponse.json({
-      success: true,
-      chunks: chunks.length,
-      model_used: {
-        chunk_model: chunkModel,
-        merge_model: mergeModel,
-      },
-      output: finalOutput,
-    });
-  } catch (err: any) {
-    console.error("❌ AI RUN ERROR:", err);
-
-    // Better error surface for rate-limit specifically
-    if (err?.code === "rate_limit_exceeded" || err?.status === 429) {
       return NextResponse.json(
         {
           error:
-            "Rate limit exceeded for the AI model. Please wait a few seconds and try again.",
-          details: err?.error?.message || err.message,
+            "Missing prompt, selectedResources, chapter_id or purpose in request body",
         },
-        { status: 429 }
+        { status: 400 }
       );
     }
 
-    return NextResponse.json(
-      { error: err?.message || "AI failed" },
-      { status: 500 }
+    // ======================================================
+    // 1️⃣ PROCESS RESOURCES (text → inline + files)
+    // ======================================================
+    const fileIds: string[] = [];
+    const inlineTexts: string[] = [];
+
+    console.log("\n===============================");
+    console.log("📦 BEGIN RESOURCE PROCESSING");
+    console.log("===============================\n");
+
+    for (const r of selectedResources as SelectedResource[]) {
+      console.log("--------------------------------------------------");
+      console.log(`📘 RESOURCE ID: ${r.id}`);
+      console.log(`📘 TITLE: ${r.title}`);
+      console.log(`📘 CONTENT TYPE: ${r.content_type}`);
+      console.log(`📘 FILE PATH: ${r.file_path}`);
+      console.log(`📘 extracted_text length: ${r.extracted_text?.length || 0}`);
+      console.log(
+        `📘 transcript_text length: ${r.transcript_text?.length || 0}`
+      );
+      console.log("--------------------------------------------------");
+
+      // 🟦 STEP A: Prefer text (extracted_text OR transcript_text)
+      const textSource =
+        r.extracted_text && r.extracted_text.trim().length > 0
+          ? r.extracted_text
+          : r.transcript_text && r.transcript_text.trim().length > 0
+          ? r.transcript_text
+          : null;
+
+      if (textSource) {
+        console.log(
+          "🟦 DECISION: Using textSource (extracted_text OR transcript_text)."
+        );
+
+        const chunks = chunkText(textSource);
+        console.log(`🟦 [${r.id}] Total chunks created: ${chunks.length}`);
+
+        if (chunks.length > 0) {
+          // First chunk is sent inline (best quality)
+          inlineTexts.push(
+            `\n\n===== RESOURCE: ${r.title || r.id} (CHUNK 1/${
+              chunks.length
+            }) =====\n` + chunks[0]
+          );
+          console.log(`🟦 [${r.id}] CHUNK 1 sent INLINE to OpenAI.`);
+        }
+
+        // Remaining chunks uploaded as files
+        for (let i = 1; i < chunks.length; i++) {
+          console.log(
+            `🟦 [${r.id}] Uploading CHUNK ${i + 1}/${chunks.length}...`
+          );
+          try {
+            const uploadedId = await uploadTextChunkAsFile(
+              chunks[i],
+              r.id,
+              i + 1
+            );
+            if (uploadedId) {
+              fileIds.push(uploadedId);
+              console.log(
+                `🟦 [${r.id}] CHUNK ${i + 1} registered as file for file_search.`
+              );
+            }
+          } catch (err) {
+            console.error(
+              `❌ [${r.id}] FAILED to upload CHUNK ${i + 1} as file:`,
+              err
+            );
+          }
+        }
+
+        console.log(`✅ [${r.id}] Processed via textSource.\n`);
+        continue;
+      }
+
+      // 🟧 STEP B: Fallback to Supabase file
+      if (r.file_path) {
+        console.log(
+          "🟧 DECISION: No usable text. Using Supabase file for this resource."
+        );
+        const uploadedId = await uploadSupabaseFile(r.file_path, r.id);
+        if (uploadedId) {
+          fileIds.push(uploadedId);
+          console.log(
+            `🟧 [${r.id}] Uploaded Supabase file → OpenAI File ID: ${uploadedId}`
+          );
+        } else {
+          console.error(
+            `❌ [${r.id}] Supabase file upload FAILED. No usable content.`
+          );
+        }
+
+        console.log(`✅ [${r.id}] Completed FILE fallback.\n`);
+        continue;
+      }
+
+      // ⛔ No content at all
+      console.log(
+        `⛔ [${r.id}] NO extracted_text, NO transcript_text, NO file_path — resource skipped.`
+      );
+    }
+
+    console.log("\n📤 FINAL FILE IDS SENT TO OPENAI:", fileIds);
+    console.log(
+      "📝 INLINE TEXT TOTAL LENGTH:",
+      inlineTexts.join("\n").length
     );
+    console.log("==================================================\n");
+
+    // ======================================================
+    // 2️⃣ CREATE THREAD
+    // ======================================================
+    console.log("\n🧵 Creating OpenAI thread...");
+    const thread = await openai.beta.threads.create();
+    console.log("🧵 Thread ID:", thread.id);
+
+    // ======================================================
+    // 3️⃣ ADD USER MESSAGE (prompt + inline text + attachments)
+    // ======================================================
+    const userContent =
+      prompt +
+      (inlineTexts.length
+        ? "\n\n===== INLINE EXTRACTED TEXT RESOURCES =====\n" +
+          inlineTexts.join("\n\n")
+        : "");
+
+    console.log("💬 Adding user prompt to thread…");
+    console.log("     ▸ Prompt length:", prompt.length);
+    console.log(
+      "     ▸ Inline text length:",
+      inlineTexts.join("\n").length
+    );
+    console.log("     ▸ Attached file IDs:", fileIds);
+
+    await openai.beta.threads.messages.create(thread.id, {
+      role: "user",
+      content: userContent,
+      attachments: fileIds.map((id) => ({
+        file_id: id,
+        tools: [{ type: "file_search" }],
+      })),
+    });
+
+    console.log("💬 Message added successfully.");
+
+    // ======================================================
+    // 4️⃣ RUN ASSISTANT
+    // ======================================================
+    console.log("🏃 Starting assistant run…");
+
+    const run = await openai.beta.threads.runs.create(thread.id, {
+      assistant_id: process.env.ASSISTANT_ID!,
+      // metadata: { purpose, chapter_id } // (optional)
+    });
+
+    console.log("🏃 Run ID:", run.id);
+
+    let updatedRun = run;
+    while (
+      updatedRun.status === "queued" ||
+      updatedRun.status === "in_progress"
+    ) {
+      console.log("⏳ Run Status:", updatedRun.status);
+      await new Promise((res) => setTimeout(res, 1500));
+      updatedRun = await openai.beta.threads.runs.retrieve(run.id, {
+        thread_id: thread.id,
+      });
+    }
+
+    console.log("✅ FINAL RUN STATUS:", updatedRun.status);
+
+    if (updatedRun.status !== "completed") {
+      console.error("❌ RUN FAILED:", updatedRun);
+      return NextResponse.json(
+        { error: "Run failed", details: updatedRun },
+        { status: 500 }
+      );
+    }
+
+    // ======================================================
+    // 5️⃣ FETCH FINAL ANSWER
+    // ======================================================
+    console.log("📥 Fetching final messages…");
+
+    const messages = await openai.beta.threads.messages.list(thread.id);
+    const last = messages.data?.[0];
+
+    if (!last) {
+      console.log("⚠️ No response from assistant.");
+      return NextResponse.json({
+        result: "⚠️ No output returned.",
+        thread_id: thread.id,
+      });
+    }
+
+    let answer = "";
+    for (const block of last.content) {
+      if (block.type === "text") {
+        answer += block.text.value;
+      }
+    }
+
+    console.log("📄 OUTPUT RECEIVED. Length:", answer.length);
+
+    // ======================================================
+    // 6️⃣ COST LOGGING (token usage + estimated cost)
+    // ======================================================
+    const usage = (updatedRun as any).usage || null;
+
+    console.log("\n===============================");
+    console.log("💰 COST REPORT (Approximate)");
+    console.log("===============================");
+
+    if (usage) {
+      const inputTokens = usage.input_tokens || 0;
+      const outputTokens = usage.output_tokens || 0;
+      const totalTokens = usage.total_tokens || inputTokens + outputTokens;
+
+      console.log("🔹 Input tokens:", inputTokens);
+      console.log("🔹 Output tokens:", outputTokens);
+      console.log("🔹 Total tokens:", totalTokens);
+
+      // Example rates — adjust to your real pricing if you want
+      const INPUT_RATE_PER_1K = 0.0005;
+      const OUTPUT_RATE_PER_1K = 0.0015;
+
+      const costUSD =
+        (inputTokens / 1000) * INPUT_RATE_PER_1K +
+        (outputTokens / 1000) * OUTPUT_RATE_PER_1K;
+
+      console.log(`💵 Estimated Cost (USD): $${costUSD.toFixed(4)}`);
+      console.log(
+        `💵 Estimated Cost (INR @₹83): ₹${(costUSD * 83).toFixed(2)}`
+      );
+    } else {
+      console.log("⚠️ No usage info returned by OpenAI for this run.");
+    }
+
+    console.log("===============================");
+    console.log(
+      "⏱ TOTAL TIME:",
+      ((Date.now() - start) / 1000).toFixed(1),
+      "sec"
+    );
+    console.log("===============================\n");
+
+    // ======================================================
+    // 7️⃣ SAVE OUTPUT FOR PYP RECONSTRUCT (if applicable)
+    // ======================================================
+    try {
+      if (purpose === "pyp_reconstruct") {
+        console.log("🧩 purpose = pyp_reconstruct reached…");
+
+        if (pyp_id) {
+          console.log("💾 Saving PYP reconstructed output to DB…", {
+            pyp_id,
+            length: answer.length,
+          });
+
+          const { error: saveErr } = await supabase
+            .from("pyp_ai_outputs")
+            .insert({
+              pyp_id,
+              output_type: "pyp_reconstruct",
+              output_content: answer,
+            });
+
+          if (saveErr) {
+            console.error("❌ Failed to save reconstructed output:", saveErr);
+          } else {
+            console.log("✅ Reconstruction saved to pyp_ai_outputs");
+          }
+        } else {
+          console.log(
+            "⚠️ purpose=pyp_reconstruct but no pyp_id provided in request body"
+          );
+        }
+      }
+    } catch (saveError) {
+      console.error("❌ SAVE PYP OUTPUT ERROR:", saveError);
+    }
+
+    // ======================================================
+    // 8️⃣ RETURN RESPONSE (JSON OR STREAM)
+    // ======================================================
+    if (!streamResponse) {
+      return NextResponse.json({
+        result: answer,
+        thread_id: thread.id,
+        usage,
+      });
+    }
+
+    console.log("📡 Streaming response to client (server-side streaming)...");
+
+    const encoder = new TextEncoder();
+
+    const stream = new ReadableStream({
+      start(controller) {
+        const chunkSize = 1024;
+        let position = 0;
+
+        function push() {
+          if (position >= answer.length) {
+            controller.close();
+            return;
+          }
+
+          const chunk = answer.slice(position, position + chunkSize);
+          controller.enqueue(encoder.encode(chunk));
+          position += chunkSize;
+          setTimeout(push, 0);
+        }
+
+        push();
+      },
+    });
+
+    return new NextResponse(stream, {
+      headers: {
+        "Content-Type": "text/plain; charset=utf-8",
+        "Cache-Control": "no-cache, no-transform",
+        Connection: "keep-alive",
+      },
+    });
+  } catch (err: any) {
+    console.error("💥 SERVER ERROR in /api/ai/run (V2)");
+    console.error(err);
+    return NextResponse.json({ error: err.message }, { status: 500 });
   }
 }

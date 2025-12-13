@@ -41,6 +41,10 @@ export default function ConceptContentEditorClient({
   const [loading, setLoading] = useState(false);
   const [aiLoading, setAiLoading] = useState(false);
   const [newContentOpen, setNewContentOpen] = useState(false);
+  const [localConcept, setLocalConcept] = useState(concept);
+  const [explanationLoading, setExplanationLoading] = useState(false);
+ 
+
 
   // Form for ADD popup
   const [form, setForm] = useState<{
@@ -309,9 +313,113 @@ export default function ConceptContentEditorClient({
       {/* HEADER */}
       <div className="flex items-center justify-between">
         <div>
-          <h2 className="text-xl font-semibold">{concept.title}</h2>
-          <p className="text-sm text-gray-500">{concept.summary}</p>
+          <h2 className="text-xl font-semibold">{localConcept.title}</h2>
+          <p className="text-sm text-gray-500">{localConcept.summary}</p>
+          
+          {/* EXPLANATION EDITOR */}
+<div className="mt-4">
+  <label className="block text-sm font-medium text-gray-700 mb-1">
+    Concept Explanation
+  </label>
+
+  <textarea
+  className="border p-2 rounded text-sm resize-x resize-y min-w-[300px] max-w-full"
+  style={{ width: "600px" }}   // default width but resizable
+  rows={6}
+  value={localConcept.explanation ?? ""}
+  onChange={(e) =>
+    setLocalConcept((prev: any) => ({
+      ...prev,
+      explanation: e.target.value,
+    }))
+  }
+  onBlur={async (e) => {
+    const newExplanation = e.target.value;
+
+    await supabase
+      .from("chapter_tree")
+      .update({ explanation: newExplanation })
+      .eq("id", conceptId);
+  }}
+  placeholder="Write full concept explanation here..."
+/>
+
+
+{/* AI: Generate Explanation */}
+<div className="mt-2 flex items-center gap-2">
+  <button
+    type="button"
+    disabled={explanationLoading}
+    onClick={async () => {
+      try {
+        setExplanationLoading(true);
+
+        const res = await fetch(
+          "/api/concept-ai/explanation",
+          {
+            method: "POST",
+            body: JSON.stringify({ conceptId, chapterId }),
+          }
+        );
+
+        const json = await res.json();
+
+        if (!res.ok) {
+          console.error(json);
+          alert(json.error || "AI generation failed");
+          return;
+        }
+
+        const aiText: string = json.explanation ?? "";
+
+        // Save to DB
+        const { error } = await supabase
+          .from("chapter_tree")
+          .update({ explanation: aiText })
+          .eq("id", conceptId);
+
+        if (error) {
+          console.error(error);
+          alert("Error saving AI explanation");
+          return;
+        }
+
+        // Update UI instantly
+        setLocalConcept((prev: any) => ({
+          ...prev,
+          explanation: aiText,
+        }));
+      } catch (err) {
+        console.error(err);
+        alert("AI request failed");
+      } finally {
+        setExplanationLoading(false);
+      }
+    }}
+    className="px-3 py-1.5 bg-yellow-100 text-yellow-800 rounded-full text-xs 
+               flex items-center gap-2 hover:bg-yellow-200 disabled:opacity-60"
+  >
+    {explanationLoading ? (
+      <span
+        className="inline-block h-4 w-4 border-2 border-yellow-700 
+                   border-t-transparent rounded-full animate-spin"
+      />
+    ) : (
+      <Sparkles size={14} />
+    )}
+
+    {explanationLoading ? "Generating..." : "Generate with AI"}
+  </button>
+</div>
+
+</div>
+
+
+
         </div>
+        
+
+      
 
         <Link
           href={`/tree?chapter_id=${chapterId}`}

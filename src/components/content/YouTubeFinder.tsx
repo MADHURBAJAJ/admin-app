@@ -131,7 +131,7 @@ export default function YouTubeFinder({ chapterId, onAddedAction }: YouTubeFinde
                 {chapterId ? (
                   <Button
                     onClick={() => addToChapter(v)}
-                    className="w-full text-xs bg-gradient-to-r from-red-500 to-pink-500 text-white"
+                    className="w-full text-xs bg-linear-to-r from-red-500 to-pink-500 text-white"
                   >
                     ➕ Add to Chapter
                   </Button>

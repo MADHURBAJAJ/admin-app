@@ -1,0 +1,364 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { Button } from "@/components/ui/button";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { Label } from "@/components/ui/label";
+import { Input } from "@/components/ui/input";
+import { Loader2, BarChart3, ListChecks } from "lucide-react";
+import { toast } from "sonner";
+
+type ChapterRow = {
+  chapter: string;
+  total_hits: number;
+  total_questions: number;
+  sessions: string[];
+  last_seen_at: string | null;
+};
+
+type TopicRow = {
+  topic: string;
+  total_hits: number;
+  total_questions: number;
+  chapters: string[];
+  sources: string[];
+  sessions: string[];
+};
+
+type PracticeQuestion = {
+  id: string;
+  pyp_paper_id: string;
+  question_number: string;
+  question_text: string;
+  marks: number | null;
+  section: string | null;
+  difficulty_level: string | null;
+};
+
+export default function ExamAnalyticsTab() {
+  const [subject, setSubject] = useState("Financial Reporting");
+  const [loadingChapters, setLoadingChapters] = useState(false);
+  const [chapters, setChapters] = useState<ChapterRow[]>([]);
+  const [selectedChapter, setSelectedChapter] = useState<string | null>(null);
+
+  const [loadingTopics, setLoadingTopics] = useState(false);
+  const [topics, setTopics] = useState<TopicRow[]>([]);
+  const [selectedTopic, setSelectedTopic] = useState<TopicRow | null>(null);
+
+  const [loadingQuestions, setLoadingQuestions] = useState(false);
+  const [questions, setQuestions] = useState<PracticeQuestion[]>([]);
+
+  // ---------------------------------------------------
+  // LOAD CHAPTER STATS
+  // ---------------------------------------------------
+  const loadChapters = async () => {
+    try {
+      setLoadingChapters(true);
+
+      const res = await fetch(
+        `/api/analytics/chapters?subject=${encodeURIComponent(subject)}`
+      );
+      const json = await res.json();
+
+      if (!res.ok) {
+        toast.error(json.error || "Failed to load chapter analytics");
+        return;
+      }
+
+      setChapters(json.chapters || []);
+      setSelectedChapter(null);
+      setTopics([]);
+      setSelectedTopic(null);
+      setQuestions([]);
+
+    } catch (err) {
+      console.error(err);
+      toast.error("Error loading chapters");
+    } finally {
+      setLoadingChapters(false);
+    }
+  };
+
+  useEffect(() => {
+    loadChapters();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // ---------------------------------------------------
+  // LOAD TOPICS WHEN CHAPTER SELECTED
+  // ---------------------------------------------------
+  const handleSelectChapter = async (chapter: string) => {
+    setSelectedChapter(chapter);
+    setSelectedTopic(null);
+    setQuestions([]);
+
+    try {
+      setLoadingTopics(true);
+
+      const res = await fetch(
+        `/api/analytics/topics?subject=${encodeURIComponent(
+          subject
+        )}&chapter=${encodeURIComponent(chapter)}`
+      );
+      const json = await res.json();
+
+      if (!res.ok) {
+        toast.error(json.error || "Failed to load topics");
+        return;
+      }
+
+      setTopics(json.topics || []);
+    } catch (err) {
+      console.error(err);
+      toast.error("Error loading topics");
+    } finally {
+      setLoadingTopics(false);
+    }
+  };
+
+  // ---------------------------------------------------
+  // LOAD QUESTIONS FOR A TOPIC (using practice-set API)
+  // ---------------------------------------------------
+  const handleLoadQuestionsForTopic = async (topic: TopicRow) => {
+    if (!selectedChapter) {
+      toast.error("Select a chapter first");
+      return;
+    }
+
+    setSelectedTopic(topic);
+
+    try {
+      setLoadingQuestions(true);
+
+      const res = await fetch("/api/analytics/practice-set", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          subject,
+          chapters: [selectedChapter],
+          topics: [topic.topic],
+          limit: 50,
+        }),
+      });
+
+      const json = await res.json();
+
+      if (!res.ok) {
+        toast.error(json.error || "Failed to load questions");
+        return;
+      }
+
+      setQuestions(json.questions || []);
+    } catch (err) {
+      console.error(err);
+      toast.error("Error loading questions");
+    } finally {
+      setLoadingQuestions(false);
+    }
+  };
+
+  return (
+    <div className="space-y-4">
+      {/* HEADER + SUBJECT FILTER */}
+      <div className="flex items-center justify-between">
+        <div>
+          <h2 className="font-bold text-lg flex items-center gap-2">
+            <BarChart3 className="h-5 w-5" />
+            Exam Analytics — Admin View
+          </h2>
+          <p className="text-xs text-muted-foreground">
+            Chapter & topic-wise exam trends based on PYP / RTP / MTP.
+          </p>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <Label className="text-xs">Subject</Label>
+          <Input
+            className="h-8 w-52"
+            value={subject}
+            onChange={(e) => setSubject(e.target.value)}
+            placeholder="Financial Reporting"
+          />
+          <Button size="sm" onClick={loadChapters} disabled={loadingChapters}>
+            {loadingChapters && (
+              <Loader2 className="h-3 w-3 mr-1 animate-spin" />
+            )}
+            Refresh
+          </Button>
+        </div>
+      </div>
+
+      {/* LAYOUT: 3 COLUMNS */}
+      <div className="grid grid-cols-3 gap-4">
+
+        {/* LEFT: CHAPTERS */}
+        <div className="border rounded-md p-3 bg-white">
+          <div className="flex items-center justify-between mb-2">
+            <h3 className="font-semibold text-sm">Chapters</h3>
+            <span className="text-[11px] text-muted-foreground">
+              {chapters.length} found
+            </span>
+          </div>
+
+          <ScrollArea className="h-[480px]">
+            {loadingChapters ? (
+              <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                <Loader2 className="h-4 w-4 animate-spin" />
+                Loading chapters…
+              </div>
+            ) : chapters.length === 0 ? (
+              <p className="text-xs text-muted-foreground">
+                No chapter analytics yet. Analyse & save some questions first.
+              </p>
+            ) : (
+              <div className="space-y-1">
+                {chapters.map((ch) => {
+                  const isActive = selectedChapter === ch.chapter;
+                  return (
+                    <button
+                      key={ch.chapter}
+                      type="button"
+                      onClick={() => handleSelectChapter(ch.chapter)}
+                      className={`w-full text-left px-2 py-1 rounded-md text-xs border
+                        ${
+                          isActive
+                            ? "bg-blue-50 border-blue-400"
+                            : "bg-white hover:bg-muted"
+                        }`}
+                    >
+                      <div className="flex justify-between">
+                        <span className="font-medium">{ch.chapter}</span>
+                        <span className="text-[10px] text-muted-foreground">
+                          {ch.total_hits} hits · {ch.total_questions} Qs
+                        </span>
+                      </div>
+                      <div className="text-[10px] text-muted-foreground mt-0.5">
+                        Sessions: {ch.sessions.join(", ") || "-"}
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </ScrollArea>
+        </div>
+
+        {/* MIDDLE: TOPICS */}
+        <div className="border rounded-md p-3 bg-white">
+          <div className="flex items-center justify-between mb-2">
+            <h3 className="font-semibold text-sm">
+              Topics {selectedChapter && `— ${selectedChapter}`}
+            </h3>
+            <span className="text-[11px] text-muted-foreground">
+              {topics.length} found
+            </span>
+          </div>
+
+          <ScrollArea className="h-[480px]">
+            {loadingTopics ? (
+              <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                <Loader2 className="h-4 w-4 animate-spin" />
+                Loading topics…
+              </div>
+            ) : !selectedChapter ? (
+              <p className="text-xs text-muted-foreground">
+                Select a chapter to see topic breakdown.
+              </p>
+            ) : topics.length === 0 ? (
+              <p className="text-xs text-muted-foreground">
+                No topics found for this chapter yet.
+              </p>
+            ) : (
+              <div className="space-y-1">
+                {topics.map((t) => {
+                  const isActive = selectedTopic?.topic === t.topic;
+
+                  return (
+                    <button
+                      key={t.topic}
+                      type="button"
+                      className={`w-full text-left px-2 py-1 rounded-md text-xs border
+                        ${
+                          isActive
+                            ? "bg-emerald-50 border-emerald-400"
+                            : "bg-white hover:bg-muted"
+                        }`}
+                      onClick={() => handleLoadQuestionsForTopic(t)}
+                    >
+                      <div className="flex justify-between">
+                        <span className="font-medium">{t.topic}</span>
+                        <span className="text-[10px] text-muted-foreground">
+                          {t.total_hits} hits · {t.total_questions} Qs
+                        </span>
+                      </div>
+                      <div className="text-[10px] text-muted-foreground mt-0.5">
+                        Chapters: {t.chapters.join(", ")}
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </ScrollArea>
+        </div>
+
+        {/* RIGHT: QUESTIONS FOR SELECTED TOPIC */}
+        <div className="border rounded-md p-3 bg-white">
+          <div className="flex items-center justify-between mb-2">
+            <h3 className="font-semibold text-sm flex items-center gap-1">
+              <ListChecks className="h-4 w-4" />
+              Questions
+            </h3>
+            {selectedTopic && (
+              <span className="text-[11px] text-muted-foreground">
+                Topic: {selectedTopic.topic}
+              </span>
+            )}
+          </div>
+
+          <ScrollArea className="h-[480px]">
+            {loadingQuestions ? (
+              <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                <Loader2 className="h-4 w-4 animate-spin" />
+                Loading questions…
+              </div>
+            ) : !selectedTopic ? (
+              <p className="text-xs text-muted-foreground">
+                Select a topic to view all linked questions.
+              </p>
+            ) : questions.length === 0 ? (
+              <p className="text-xs text-muted-foreground">
+                No questions available for this topic yet.
+              </p>
+            ) : (
+              <div className="space-y-2">
+                {questions.map((q) => (
+                  <div
+                    key={q.id}
+                    className="border rounded-md p-2 text-xs bg-muted/30"
+                  >
+                    <div className="flex justify-between mb-1">
+                      <span className="font-semibold">
+                        Q{q.question_number}
+                      </span>
+                      <span className="text-[10px] text-muted-foreground">
+                        {q.marks ? `${q.marks} marks` : ""}
+                      </span>
+                    </div>
+                    <p className="whitespace-pre-line leading-snug">
+                      {q.question_text}
+                    </p>
+                    <div className="mt-1 text-[10px] text-muted-foreground flex gap-2">
+                      <span>Section: {q.section ?? "-"}</span>
+                      <span>Level: {q.difficulty_level ?? "-"}</span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </ScrollArea>
+        </div>
+      </div>
+    </div>
+  );
+}

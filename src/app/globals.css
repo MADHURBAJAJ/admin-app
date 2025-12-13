@@ -146,3 +146,6 @@
   margin-bottom: 0.5rem;
 }
 
+[data-radix-select-content] {
+  width: var(--radix-select-trigger-width) !important;
+}

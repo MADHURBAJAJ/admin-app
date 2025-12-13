@@ -11,83 +11,127 @@ export async function POST(req: Request) {
     let model = "gpt-4o-mini";
     let temperature = 0.6;
 
-    /* ---------- CHAT MODE ---------- */
+    /* -----------------------------------------------------------
+     *  CHAT MODE
+     * --------------------------------------------------------- */
     if (mode === "chat") {
       systemPrompt = `
-You are an education content planner helping a teacher design chapters.
-Chat freely, understand their subject, respond conversationally,
-and remember the context of earlier messages.
-Subject: ${meta?.subject || "Unknown"}
+You are an expert education content designer helping a teacher refine
+a chapter structure. 
+Chat freely, be friendly, and use previous messages as context.
+
+Subject Mode / Paper Mode:
+- Subject: ${meta?.subject || "Unknown"}
+- Paper: ${meta?.paper || "None (subject directly under level)"}
+
 Course: ${meta?.course || "Unknown"}
 Level: ${meta?.level || "Unknown"}
 ${meta?.group ? `Group: ${meta.group}` : ""}
-${meta?.paper ? `Paper: ${meta.paper}` : ""}
 `;
+
       const completion = await openai.chat.completions.create({
         model,
         temperature,
         messages: [{ role: "system", content: systemPrompt }, ...messages],
       });
-      const reply = completion.choices[0].message?.content?.trim() || "";
+
+      const reply =
+        completion.choices[0]?.message?.content?.trim() || "(no reply)";
       return NextResponse.json({ reply });
     }
 
-    /* ---------- QUICK SUGGEST ---------- */
+    /* -----------------------------------------------------------
+     *  QUICK SUGGEST MODE
+     * --------------------------------------------------------- */
     if (mode === "suggest") {
       systemPrompt = `
-Generate a concise list of chapters for the subject "${meta?.subject}" 
-under the ${meta?.course} → ${meta?.level}${meta?.group ? ` → ${meta.group}` : ""}${
-        meta?.paper ? ` → ${meta.paper}` : ""
-      }.
+Generate a clean list of chapters for:
 
-Return ONLY JSON in this format:
+Course → ${meta?.course}
+Level → ${meta?.level}
+${meta?.group ? `Group → ${meta.group}` : ""}
+${meta?.paper ? `Paper → ${meta.paper}` : ""}
+Subject → ${meta?.subject}
+
+Strict rules:
+- Return ONLY valid JSON array.
+- Each chapter title < 60 characters.
+- Keep summaries short (1–2 lines).
+- No markdown, no notes, no comments, no explanations.
+
+JSON format:
 [
-  {"chapter_title": "...", "chapter_summary": "..."},
-  ...
+  { "chapter_title": "string", "chapter_summary": "string" }
 ]
-Keep each title short (< 60 chars) and clear.
 `;
+
       const completion = await openai.chat.completions.create({
         model,
-        temperature: 0.5,
+        temperature: 0.4,
         messages: [{ role: "system", content: systemPrompt }],
       });
 
-      let text = completion.choices[0].message?.content || "[]";
-      text = text.replace(/```json|```/g, "").trim();
-      const chapters = JSON.parse(text);
+      let raw = completion.choices[0]?.message?.content || "[]";
+
+      // Strip code fences just in case
+      raw = raw.replace(/```json|```/g, "").trim();
+
+      let chapters = [];
+      try {
+        chapters = JSON.parse(raw);
+      } catch {
+        chapters = [];
+      }
+
       return NextResponse.json({ chapters });
     }
 
-    /* ---------- GENERATE FINAL (USES CHAT CONTEXT) ---------- */
+    /* -----------------------------------------------------------
+     *  GENERATE FINAL MODE (uses chat context)
+     * --------------------------------------------------------- */
     if (mode === "generate") {
       systemPrompt = `
-You are an expert academic planner finalizing a clean JSON list of chapters
-after discussing with the teacher. Use all feedback given in the chat
-and output ONLY JSON in this format:
+You are an expert academic chapter architect.
 
+Final goal → Produce the refined chapter list based on the chat discussion.
+
+Strict output rule:
+Return ONLY JSON array in the format:
 [
-  {"chapter_title": "...", "chapter_summary": "..."},
-  ...
+  { "chapter_title": "string", "chapter_summary": "string" }
 ]
 
-No markdown, no commentary, no explanations.
+No markdown, no extra keys, no text outside JSON.
 `;
+
       const completion = await openai.chat.completions.create({
         model,
-        temperature: 0.5,
+        temperature: 0.4,
         messages: [{ role: "system", content: systemPrompt }, ...messages],
       });
 
-      let text = completion.choices[0].message?.content || "[]";
-      text = text.replace(/```json|```/g, "").trim();
-      const chapters = JSON.parse(text);
+      let raw = completion.choices[0]?.message?.content || "[]";
+      raw = raw.replace(/```json|```/g, "").trim();
+
+      let chapters = [];
+      try {
+        chapters = JSON.parse(raw);
+      } catch {
+        chapters = [];
+      }
+
       return NextResponse.json({ chapters });
     }
 
+    /* -----------------------------------------------------------
+     * INVALID MODE
+     * --------------------------------------------------------- */
     return NextResponse.json({ error: "Invalid mode" }, { status: 400 });
   } catch (err: any) {
     console.error("AI assistant error:", err);
-    return NextResponse.json({ error: err.message }, { status: 500 });
+    return NextResponse.json(
+      { error: err?.message || "AI error" },
+      { status: 500 }
+    );
   }
 }

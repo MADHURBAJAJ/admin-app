@@ -1,0 +1,1354 @@
+"use client";
+
+import type React from "react";
+import { useEffect, useMemo, useState, useCallback } from "react";
+import { supabase } from "@/lib/supabaseClient";
+
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Badge } from "@/components/ui/badge";
+import { toast } from "sonner";
+
+import {
+  Loader2,
+  ChevronRight,
+  RefreshCcw,
+  Link as LinkIcon,
+  Search,
+  CheckCircle2,
+  Link2Off,
+  Link2,
+} from "lucide-react";
+
+/* ------------------------------------------------------------------
+   TYPES
+------------------------------------------------------------------ */
+
+type MapTabProps = {
+  paperId: string | null; // pyp_papers.id
+  subjectId?: string | null;
+  [key: string]: any;
+};
+
+type Question = {
+  id: string;
+  paper_id: string | null; // pyp_paper_id
+  question_number: string | null;
+  question_order: number | null;
+  question_text: string;
+  section: string | null;
+  marks: number | null;
+  concept_tags?: string[] | null;
+
+  ai_topic?: string | null;
+  ai_subtopic?: string | null;
+  ai_concept?: string | null;
+  ai_tree_node_id?: string | null;
+  ai_chapter_id?: string | null;
+};
+
+type QuestionMapping = {
+  id?: string;
+  paper_id: string | null; // teaching paper
+  pyp_question_id: string;
+  chapter_tree_node_id: string;
+  relation_type: "topic" | "subtopic" | "concept" | "direct" | string;
+  weight: number | null;
+  source: string | null;
+};
+
+type Chapter = {
+  id: string;
+  chapter_name: string;
+  chapter_number?: string | null;
+  paper_id: string | null;
+  subject_id: string | null;
+};
+
+type TreeNode = {
+  id: string;
+  chapter_id: string;
+  parent_id: string | null;
+  node_type: "topic" | "subtopic" | "concept";
+  title: string;
+  summary: string | null;
+  short_explanation?: string | null;
+};
+
+type TreeNodeWithChildren = TreeNode & {
+  children: TreeNodeWithChildren[];
+};
+
+/* ------------------------------------------------------------------
+   HELPERS
+------------------------------------------------------------------ */
+
+function buildTree(nodes: TreeNode[]): TreeNodeWithChildren[] {
+  const byId: Record<string, TreeNodeWithChildren> = {};
+  const roots: TreeNodeWithChildren[] = [];
+
+  nodes.forEach((n) => {
+    byId[n.id] = { ...n, children: [] };
+  });
+
+  nodes.forEach((n) => {
+    if (n.parent_id && byId[n.parent_id]) {
+      byId[n.parent_id].children.push(byId[n.id]);
+    } else {
+      roots.push(byId[n.id]);
+    }
+  });
+
+  return roots;
+}
+
+function truncate(text: string | null | undefined, len: number) {
+  if (!text) return "";
+  if (text.length <= len) return text;
+  return text.slice(0, len) + "…";
+}
+
+function relationLabel(
+  nodeType: TreeNode["node_type"]
+): QuestionMapping["relation_type"] {
+  if (nodeType === "topic") return "topic";
+  if (nodeType === "subtopic") return "subtopic";
+  return "concept";
+}
+
+/* ------------------------------------------------------------------
+   MAIN COMPONENT
+------------------------------------------------------------------ */
+
+export default function MapTab({ paperId, subjectId }: MapTabProps) {
+  const [loading, setLoading] = useState(false);
+  const [saving, setSaving] = useState(false);
+
+  const [syllabusPaperId, setSyllabusPaperId] = useState<string | null>(null);
+  const [pypSubjectId, setPypSubjectId] = useState<string | null>(null);
+
+  const [questions, setQuestions] = useState<Question[]>([]);
+  const [questionSearch, setQuestionSearch] = useState("");
+  const [selectedQuestionId, setSelectedQuestionId] = useState<string | null>(
+    null
+  );
+
+  const [chapters, setChapters] = useState<Chapter[]>([]);
+  const [selectedChapterId, setSelectedChapterId] = useState<string | null>(
+    null
+  );
+
+  const [treeFlat, setTreeFlat] = useState<TreeNode[]>([]);
+  const [treeSearch, setTreeSearch] = useState("");
+  const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
+
+  const [mappingsByQuestion, setMappingsByQuestion] = useState<
+    Record<string, QuestionMapping[]>
+  >({});
+
+  /* ------------------------------------------------------------------
+     DERIVED
+  ------------------------------------------------------------------ */
+
+  const selectedQuestion = useMemo(
+    () => questions.find((q) => q.id === selectedQuestionId) || null,
+    [questions, selectedQuestionId]
+  );
+
+  const effectiveSubjectId = useMemo(
+    () => subjectId || pypSubjectId || null,
+    [subjectId, pypSubjectId]
+  );
+
+  const chapterTreeForSelected = useMemo(() => {
+    if (!selectedChapterId) return [];
+    const nodes = treeFlat.filter((n) => n.chapter_id === selectedChapterId);
+    return buildTree(nodes);
+  }, [treeFlat, selectedChapterId]);
+
+  const filteredQuestions = useMemo(() => {
+    if (!questionSearch.trim()) return questions;
+    const q = questionSearch.toLowerCase();
+    return questions.filter(
+      (qq) =>
+        (qq.question_number || "").toLowerCase().includes(q) ||
+        qq.question_text.toLowerCase().includes(q) ||
+        (qq.section || "").toLowerCase().includes(q)
+    );
+  }, [questions, questionSearch]);
+
+  const mappingsForSelectedQuestion = useMemo(() => {
+    if (!selectedQuestionId) return [];
+    return mappingsByQuestion[selectedQuestionId] || [];
+  }, [mappingsByQuestion, selectedQuestionId]);
+
+  const mappedNodeIdsByRelation = useMemo(() => {
+    const topic = new Set<string>();
+    const subtopic = new Set<string>();
+    const concept = new Set<string>();
+
+    mappingsForSelectedQuestion.forEach((m) => {
+      if (m.relation_type === "topic") topic.add(m.chapter_tree_node_id);
+      else if (m.relation_type === "subtopic")
+        subtopic.add(m.chapter_tree_node_id);
+      else if (m.relation_type === "concept")
+        concept.add(m.chapter_tree_node_id);
+    });
+
+    return { topic, subtopic, concept };
+  }, [mappingsForSelectedQuestion]);
+
+  const highlightedNodeIds = useMemo(() => {
+    if (!treeSearch.trim()) return new Set<string>();
+    const q = treeSearch.toLowerCase();
+    const ids = new Set<string>();
+    treeFlat.forEach((n) => {
+      if (
+        (!selectedChapterId || n.chapter_id === selectedChapterId) &&
+        (n.title.toLowerCase().includes(q) ||
+          (n.summary || "").toLowerCase().includes(q))
+      ) {
+        ids.add(n.id);
+      }
+    });
+    return ids;
+  }, [treeFlat, treeSearch, selectedChapterId]);
+
+  const { aiNodeForSelected, aiPathNodeIds } = useMemo(() => {
+    if (!selectedQuestion || !selectedQuestion.ai_tree_node_id) {
+      return {
+        aiNodeForSelected: null as TreeNode | null,
+        aiPathNodeIds: new Set<string>(),
+      };
+    }
+    const map = new Map<string, TreeNode>();
+    treeFlat.forEach((n) => map.set(n.id, n));
+
+    const node = map.get(selectedQuestion.ai_tree_node_id) || null;
+    if (!node) {
+      return {
+        aiNodeForSelected: null as TreeNode | null,
+        aiPathNodeIds: new Set<string>(),
+      };
+    }
+
+    const pathIds = new Set<string>();
+    let current: TreeNode | null | undefined = node;
+    while (current) {
+      pathIds.add(current.id);
+      current = current.parent_id ? map.get(current.parent_id) || null : null;
+    }
+
+    return { aiNodeForSelected: node, aiPathNodeIds: pathIds };
+  }, [selectedQuestion, treeFlat]);
+
+  /* ------------------------------------------------------------------
+     LOAD ALL
+  ------------------------------------------------------------------ */
+
+  const loadAll = useCallback(async () => {
+    try {
+      if (!paperId) {
+        setLoading(false);
+        return;
+      }
+
+      setLoading(true);
+      console.log("🔄 [MapTab v3.1] loadAll", { paperId, subjectId });
+
+      // 0. Resolve teaching paper + PYP subject
+      const { data: pypRow, error: pypErr } = await supabase
+        .from("pyp_papers")
+        .select("paper_id, subject_id")
+        .eq("id", paperId)
+        .maybeSingle();
+
+      if (pypErr) throw pypErr;
+      if (!pypRow?.paper_id) {
+        throw new Error("No linked teaching paper_id found for this PYP paper");
+      }
+
+      const realPaperId = pypRow.paper_id as string;
+      setSyllabusPaperId(realPaperId);
+      setPypSubjectId(pypRow.subject_id || null);
+
+      const runtimeSubjectId =
+        effectiveSubjectId || (pypRow.subject_id as string | null) || null;
+
+      // 1. Load questions for this PYP paper
+      const { data: qData, error: qErr } = await supabase
+        .from("pyp_questions")
+        .select(
+          `
+          id,
+          pyp_paper_id,
+          question_number,
+          question_order,
+          question_text,
+          section,
+          marks,
+          concept_tags,
+          ai_topic,
+          ai_subtopic,
+          ai_concept,
+          ai_tree_node_id,
+          ai_chapter_id
+        `
+        )
+        .eq("pyp_paper_id", paperId)
+        .order("question_order", { ascending: true });
+
+      if (qErr) throw qErr;
+
+      const formattedQuestions: Question[] = (qData || []).map((q: any) => ({
+        id: q.id,
+        paper_id: q.pyp_paper_id ?? null,
+        question_number: q.question_number ?? null,
+        question_order: q.question_order ?? null,
+        question_text: q.question_text,
+        section: q.section ?? null,
+        marks: q.marks ?? null,
+        concept_tags: q.concept_tags ?? null,
+        ai_topic: q.ai_topic ?? null,
+        ai_subtopic: q.ai_subtopic ?? null,
+        ai_concept: q.ai_concept ?? null,
+        ai_tree_node_id: q.ai_tree_node_id ?? null,
+        ai_chapter_id: q.ai_chapter_id ?? null,
+      }));
+
+      setQuestions(formattedQuestions);
+
+      if (
+        !selectedQuestionId ||
+        !formattedQuestions.some((q) => q.id === selectedQuestionId)
+      ) {
+        if (formattedQuestions.length > 0) {
+          setSelectedQuestionId(formattedQuestions[0].id);
+        } else {
+          setSelectedQuestionId(null);
+        }
+      }
+
+      // 2. Load existing mappings for teaching paper
+      const { data: mData, error: mErr } = await supabase
+        .from("pyp_question_mappings")
+        .select(
+          `
+          id,
+          paper_id,
+          pyp_question_id,
+          chapter_tree_node_id,
+          relation_type,
+          weight,
+          source
+        `
+        )
+        .eq("paper_id", realPaperId);
+
+      if (mErr) throw mErr;
+
+      const mappingByQ: Record<string, QuestionMapping[]> = {};
+      (mData || []).forEach((m: any) => {
+        const qm: QuestionMapping = {
+          id: m.id,
+          paper_id: m.paper_id ?? null,
+          pyp_question_id: m.pyp_question_id,
+          chapter_tree_node_id: m.chapter_tree_node_id,
+          relation_type: m.relation_type || "concept",
+          weight: m.weight ?? null,
+          source: m.source ?? null,
+        };
+        if (!mappingByQ[qm.pyp_question_id]) {
+          mappingByQ[qm.pyp_question_id] = [];
+        }
+        mappingByQ[qm.pyp_question_id].push(qm);
+      });
+      setMappingsByQuestion(mappingByQ);
+
+      // 3. Load chapters (subject first, fallback teaching paper)
+      let chaptersQuery = supabase
+        .from("chapters")
+        .select("id, chapter_name, chapter_number, paper_id, subject_id");
+
+      if (runtimeSubjectId) {
+        chaptersQuery = chaptersQuery.eq("subject_id", runtimeSubjectId);
+      } else {
+        chaptersQuery = chaptersQuery.eq("paper_id", realPaperId);
+      }
+
+      const { data: chapterRows, error: cErr } = await chaptersQuery;
+      if (cErr) throw cErr;
+
+      const chapterIds: string[] = chapterRows?.map((c: any) => c.id) || [];
+
+      const normalizedChapters: Chapter[] =
+        chapterRows?.map((c: any) => ({
+          id: c.id,
+          chapter_name: c.chapter_name,
+          chapter_number: c.chapter_number ?? null,
+          paper_id: c.paper_id ?? null,
+          subject_id: c.subject_id ?? null,
+        })) || [];
+
+      setChapters(normalizedChapters);
+
+      if (
+        !selectedChapterId ||
+        (selectedChapterId &&
+          !normalizedChapters.some((c) => c.id === selectedChapterId))
+      ) {
+        if (normalizedChapters.length > 0) {
+          setSelectedChapterId(normalizedChapters[0].id);
+        } else {
+          setSelectedChapterId(null);
+        }
+      }
+
+      // 4. Load chapter_tree
+      let tData: TreeNode[] = [];
+      if (chapterIds.length > 0) {
+        const { data, error } = await supabase
+          .from("chapter_tree")
+          .select(
+            `
+            id,
+            parent_id,
+            chapter_id,
+            node_type,
+            title,
+            summary,
+            short_explanation
+          `
+          )
+          .in("chapter_id", chapterIds);
+
+        if (error) throw error;
+        tData = (data || []) as TreeNode[];
+      }
+
+      setTreeFlat(tData);
+    } catch (err: any) {
+      console.error("❌ [MapTab v3.1] loadAll error:", err);
+      toast.error(err.message || "Failed to load mapping data");
+    } finally {
+      setLoading(false);
+    }
+  }, [
+    paperId,
+    subjectId,
+    effectiveSubjectId,
+    selectedChapterId,
+    selectedQuestionId,
+  ]);
+
+  useEffect(() => {
+    if (!paperId) return;
+    void loadAll();
+  }, [paperId, subjectId, loadAll]);
+
+  /* ------------------------------------------------------------------
+     AUTO-SELECT CHAPTER & SCROLL TO AI NODE
+  ------------------------------------------------------------------ */
+
+  useEffect(() => {
+    if (!selectedQuestion) return;
+
+    const aiChapterId =
+      selectedQuestion.ai_chapter_id || aiNodeForSelected?.chapter_id || null;
+
+    if (!aiChapterId) return;
+
+    if (selectedChapterId !== aiChapterId) {
+      setSelectedChapterId(aiChapterId);
+      return;
+    }
+
+    if (!aiNodeForSelected) return;
+
+    const timeout = setTimeout(() => {
+      const el = document.getElementById(`tree-node-${aiNodeForSelected.id}`);
+      if (el) {
+        el.scrollIntoView({ behavior: "smooth", block: "center" });
+      }
+    }, 300);
+
+    return () => clearTimeout(timeout);
+  }, [selectedQuestion, aiNodeForSelected, selectedChapterId]);
+
+  /* ------------------------------------------------------------------
+     MAPPING ACTIONS
+  ------------------------------------------------------------------ */
+
+  const assignMapping = async (
+    questionId: string,
+    treeNodeId: string,
+    mode: "toggle" | "addOnly" = "toggle",
+    source: string = "manual"
+  ) => {
+    if (!syllabusPaperId) {
+      toast.error("Teaching paper not resolved yet");
+      return;
+    }
+
+    const node = treeFlat.find((n) => n.id === treeNodeId);
+    if (!node) return;
+
+    const relType = relationLabel(node.node_type);
+    const existingList = mappingsByQuestion[questionId] || [];
+    const existing = existingList.find(
+      (m) =>
+        m.paper_id === syllabusPaperId &&
+        m.chapter_tree_node_id === treeNodeId &&
+        m.relation_type === relType
+    );
+
+    try {
+      setSaving(true);
+
+      if (existing) {
+        if (mode === "addOnly") {
+          return;
+        }
+
+        const { error } = await supabase
+          .from("pyp_question_mappings")
+          .delete()
+          .match({
+            paper_id: syllabusPaperId,
+            pyp_question_id: questionId,
+            chapter_tree_node_id: treeNodeId,
+            relation_type: relType,
+          });
+
+        if (error) throw error;
+
+        setMappingsByQuestion((prev) => {
+          const current = prev[questionId] || [];
+          const filtered = current.filter(
+            (m) =>
+              !(
+                m.chapter_tree_node_id === treeNodeId &&
+                m.relation_type === relType &&
+                m.paper_id === syllabusPaperId
+              )
+          );
+          return { ...prev, [questionId]: filtered };
+        });
+
+        toast.success("Mapping removed");
+      } else {
+        const payload: QuestionMapping = {
+          paper_id: syllabusPaperId,
+          pyp_question_id: questionId,
+          chapter_tree_node_id: treeNodeId,
+          relation_type: relType,
+          weight: 1,
+          source,
+        };
+
+        const { error } = await supabase
+          .from("pyp_question_mappings")
+          .upsert(payload, {
+            onConflict:
+              "paper_id,pyp_question_id,chapter_tree_node_id,relation_type",
+          });
+
+        if (error) throw error;
+
+        setMappingsByQuestion((prev) => {
+          const current = prev[questionId] || [];
+          return { ...prev, [questionId]: [...current, payload] };
+        });
+
+        toast.success("Mapping added");
+      }
+    } catch (err: any) {
+      console.error("❌ [MapTab v3.1] assignMapping error:", err);
+      toast.error(err.message || "Failed to update mapping");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  /* ------------------------------------------------------------------
+     DRAG & DROP
+  ------------------------------------------------------------------ */
+
+  const handleQuestionDragStart = (
+    ev: React.DragEvent<HTMLTableRowElement>,
+    questionId: string
+  ) => {
+    ev.dataTransfer.setData("question-id", questionId);
+    ev.dataTransfer.effectAllowed = "move";
+    setSelectedQuestionId(questionId);
+  };
+
+  const handleNodeDrop = (
+    ev: React.DragEvent<HTMLDivElement>,
+    nodeId: string
+  ) => {
+    ev.preventDefault();
+    const questionId = ev.dataTransfer.getData("question-id");
+    if (!questionId) return;
+
+    void assignMapping(questionId, nodeId, "toggle", "drag");
+    setSelectedQuestionId(questionId);
+    setSelectedNodeId(nodeId);
+  };
+
+  const allowDrop = (ev: React.DragEvent<HTMLDivElement>) => {
+    ev.preventDefault();
+  };
+
+  /* ------------------------------------------------------------------
+     TREE RENDER
+  ------------------------------------------------------------------ */
+
+  const renderTreeNode = (node: TreeNodeWithChildren, depth = 0) => {
+    const relType = relationLabel(node.node_type);
+    const isTopic = relType === "topic";
+    const isSubtopic = relType === "subtopic";
+    const isConcept = relType === "concept";
+
+    const isMappedTopic = mappedNodeIdsByRelation.topic.has(node.id);
+    const isMappedSubtopic = mappedNodeIdsByRelation.subtopic.has(node.id);
+    const isMappedConcept = mappedNodeIdsByRelation.concept.has(node.id);
+
+    const isMapped =
+      (isTopic && isMappedTopic) ||
+      (isSubtopic && isMappedSubtopic) ||
+      (isConcept && isMappedConcept);
+
+    const isSelectedNode = selectedNodeId === node.id;
+    const isHighlighted = highlightedNodeIds.has(node.id);
+    const isAiNode = aiNodeForSelected?.id === node.id;
+    const isAiPath = aiPathNodeIds.has(node.id);
+
+    const paddingLeft = 8 + depth * 14;
+
+    let borderClasses = "border-transparent";
+    let bgClasses = "bg-background";
+
+    if (isAiNode) {
+      borderClasses = "border-amber-400";
+      bgClasses = "bg-amber-50";
+    } else if (isAiPath) {
+      borderClasses = "border-amber-200";
+      bgClasses = "bg-amber-50/60";
+    } else if (isMapped) {
+      borderClasses = "border-emerald-400";
+      bgClasses = "bg-emerald-50";
+    } else if (isSelectedNode) {
+      borderClasses = "border-primary/60";
+      bgClasses = "bg-primary/5";
+    }
+
+    const ringClass = isHighlighted ? "ring-1 ring-amber-400" : "";
+
+    return (
+      <div key={node.id} className="mb-0.5">
+        <div
+          id={`tree-node-${node.id}`}
+          className={`flex items-start gap-2 rounded-md border px-2 py-1.5 text-[11px] cursor-pointer transition ${bgClasses} ${borderClasses} ${ringClass} hover:bg-muted/70`}
+          style={{ paddingLeft }}
+          onClick={() => {
+            setSelectedNodeId(node.id);
+          }}
+          onDoubleClick={() => {
+            if (selectedQuestionId) {
+              void assignMapping(
+                selectedQuestionId,
+                node.id,
+                "toggle",
+                "manual"
+              );
+            }
+          }}
+          onDragOver={allowDrop}
+          onDrop={(e) => handleNodeDrop(e, node.id)}
+        >
+          <div className="mt-0.5">
+            <span
+              className={`inline-block h-2 w-2 rounded-full ${
+                node.node_type === "topic"
+                  ? "bg-sky-500"
+                  : node.node_type === "subtopic"
+                  ? "bg-violet-500"
+                  : "bg-emerald-500"
+              }`}
+            />
+          </div>
+          <div className="flex-1">
+            <div className="flex items-center gap-2">
+              <span
+                className={`truncate ${
+                  node.node_type === "concept" ? "font-medium" : "font-semibold"
+                }`}
+              >
+                {node.title}
+              </span>
+              <Badge
+                variant={isMapped ? "default" : "outline"}
+                className="text-[9px] px-1.5 py-0 h-4"
+              >
+                {relType.toUpperCase()}
+              </Badge>
+              {isMapped && (
+                <LinkIcon className="h-3 w-3 text-emerald-600 shrink-0" />
+              )}
+            </div>
+            {node.summary && (
+              <p className="mt-0.5 text-[10px] text-muted-foreground">
+                {truncate(node.summary, 120)}
+              </p>
+            )}
+          </div>
+        </div>
+
+        {node.children.length > 0 &&
+          node.children.map((child) => renderTreeNode(child, depth + 1))}
+      </div>
+    );
+  };
+
+  /* ------------------------------------------------------------------
+     RENDER
+  ------------------------------------------------------------------ */
+
+  if (!paperId) {
+    return (
+      <div className="p-4 text-xs text-muted-foreground">
+        Select a PYP paper in the Papers tab to start mapping questions.
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex h-[calc(100vh-220px)] gap-3">
+      {/* LEFT: QUESTIONS */}
+      <div className="w-[38%] flex flex-col border rounded-md overflow-hidden bg-card">
+        <div className="flex items-center justify-between border-b px-3 py-2">
+          <div>
+            <h2 className="text-sm font-semibold">Questions</h2>
+            <p className="text-[11px] text-muted-foreground">
+              Select or drag a question to map it to concepts.
+            </p>
+          </div>
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={() => void loadAll()}
+            disabled={loading}
+            title="Reload data"
+          >
+            {loading ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : (
+              <RefreshCcw className="h-4 w-4" />
+            )}
+          </Button>
+        </div>
+
+        <div className="p-2 border-b">
+          <div className="relative">
+            <Search className="pointer-events-none absolute left-2 top-2.5 h-3 w-3 text-muted-foreground" />
+            <Input
+              placeholder="Search question # / text / section…"
+              value={questionSearch}
+              onChange={(e) => setQuestionSearch(e.target.value)}
+              className="h-8 text-xs pl-7 pr-2"
+            />
+          </div>
+        </div>
+
+        <ScrollArea className="flex-1">
+          <div className="p-2">
+            <table className="w-full text-xs">
+              <thead>
+                <tr className="border-b text-[10px] text-muted-foreground">
+                  <th className="py-1 pr-2 text-left w-10">Q#</th>
+                  <th className="py-1 pr-2 text-left w-12">Sec</th>
+                  <th className="py-1 pr-2 text-left">Question</th>
+                  <th className="py-1 px-2 text-center w-14">Marks</th>
+                  <th className="py-1 px-2 text-center w-20">Mapped</th>
+                </tr>
+              </thead>
+              <tbody>
+                {filteredQuestions.length === 0 && (
+                  <tr>
+                    <td
+                      colSpan={5}
+                      className="py-6 text-center text-xs text-muted-foreground"
+                    >
+                      No questions found.
+                    </td>
+                  </tr>
+                )}
+
+                {filteredQuestions.map((q) => {
+                  const isActive = q.id === selectedQuestionId;
+                  const mappingList = mappingsByQuestion[q.id] || [];
+                  const mappingCount = mappingList.length;
+
+                  return (
+                    <tr
+                      key={q.id}
+                      draggable
+                      onDragStart={(e) => handleQuestionDragStart(e, q.id)}
+                      onClick={() => setSelectedQuestionId(q.id)}
+                      className={`border-b last:border-b-0 cursor-pointer ${
+                        isActive ? "bg-muted/70" : "hover:bg-muted/40"
+                      }`}
+                    >
+                      <td className="py-1.5 pr-2 align-top font-semibold">
+                        {q.question_number || q.question_order || "-"}
+                      </td>
+                      <td className="py-1.5 pr-2 align-top">
+                        {q.section ? (
+                          <Badge
+                            variant="outline"
+                            className="text-[9px] h-4 px-1.5"
+                          >
+                            {q.section}
+                          </Badge>
+                        ) : (
+                          <span className="text-[10px] text-muted-foreground">
+                            —
+                          </span>
+                        )}
+                      </td>
+                      <td className="py-1.5 pr-2 align-top">
+                        <div className="text-[11px] leading-snug line-clamp-2">
+                          {truncate(q.question_text, 160)}
+                        </div>
+                        {(q.ai_topic || q.ai_subtopic || q.ai_concept) && (
+                          <div className="mt-1 text-[10px] text-muted-foreground">
+                            <span className="font-medium">AI: </span>
+                            {[
+                              q.ai_topic,
+                              q.ai_subtopic,
+                              q.ai_concept,
+                            ]
+                              .filter(Boolean)
+                              .join(" → ")}
+                          </div>
+                        )}
+                        {q.concept_tags && q.concept_tags.length > 0 && (
+                          <div className="mt-1 flex flex-wrap gap-1">
+                            {q.concept_tags.slice(0, 3).map((t) => (
+                              <Badge
+                                key={t}
+                                variant="outline"
+                                className="h-4 text-[9px] px-1"
+                              >
+                                {t}
+                              </Badge>
+                            ))}
+                            {q.concept_tags.length > 3 && (
+                              <span className="text-[9px] text-muted-foreground">
+                                +{q.concept_tags.length - 3} more
+                              </span>
+                            )}
+                          </div>
+                        )}
+                      </td>
+                      <td className="py-1.5 px-2 align-top text-center text-[11px]">
+                        {typeof q.marks === "number" ? q.marks : "—"}
+                      </td>
+                      <td className="py-1.5 px-2 align-top text-center">
+                        {mappingCount > 0 ? (
+                          <span className="inline-flex items-center justify-center gap-1 text-[10px] text-emerald-600">
+                            <CheckCircle2 className="h-3 w-3" />
+                            {mappingCount} link{mappingCount > 1 ? "s" : ""}
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center justify-center gap-1 text-[10px] text-muted-foreground">
+                            <Link2Off className="h-3 w-3" />
+                            None
+                          </span>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </ScrollArea>
+      </div>
+
+      {/* MIDDLE: CHAPTERS */}
+      <div className="w-[22%] flex flex-col border rounded-md overflow-hidden bg-card">
+        <div className="border-b px-3 py-2">
+          <h2 className="text-sm font-semibold">Chapters</h2>
+          <p className="text-[11px] text-muted-foreground">
+            Pick a chapter to view its Topic → Subtopic → Concept tree.
+          </p>
+        </div>
+
+        <ScrollArea className="flex-1">
+          <div className="p-2 space-y-1">
+            {chapters.length === 0 && (
+              <p className="text-xs text-muted-foreground">
+                No chapters found for this paper / subject.
+              </p>
+            )}
+
+            {chapters.map((ch, idx) => {
+              const isActive = ch.id === selectedChapterId;
+              return (
+                <button
+                  key={ch.id}
+                  onClick={() => setSelectedChapterId(ch.id)}
+                  className={`w-full text-left rounded-md border px-2 py-1.5 text-xs flex items-center gap-2 ${
+                    isActive
+                      ? "bg-primary/10 border-primary"
+                      : "bg-background hover:bg-muted"
+                  }`}
+                >
+                  <ChevronRight
+                    className={`h-3 w-3 ${
+                      isActive ? "text-primary" : "text-muted-foreground"
+                    }`}
+                  />
+                  <div className="flex-1">
+                    <div className="font-medium">
+                      {ch.chapter_number
+                        ? `${ch.chapter_number}. ${ch.chapter_name}`
+                        : ch.chapter_name}
+                    </div>
+                    <div className="text-[10px] text-muted-foreground">
+                      #{idx + 1}
+                    </div>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </ScrollArea>
+      </div>
+
+      {/* RIGHT: AI + TREE */}
+      <div className="flex-1 flex flex-col border rounded-md overflow-hidden bg-card">
+        {/* Header */}
+        <div className="border-b px-3 py-2 flex items-center justify-between gap-2">
+          <div className="flex-1">
+            <div className="flex items-center gap-2">
+              <h2 className="text-sm font-semibold">Concept Tree & AI Mapping</h2>
+              {selectedChapterId && (
+                <Badge variant="outline" className="h-5 text-[10px]">
+                  {
+                    chapters.find((c) => c.id === selectedChapterId)
+                      ?.chapter_name
+                  }
+                </Badge>
+              )}
+            </div>
+            <p className="text-[11px] text-muted-foreground">
+              Click a node to select, double-click or drag a question to toggle
+              mapping.
+            </p>
+          </div>
+          <div className="flex items-center gap-2">
+            <div className="relative">
+              <Search className="pointer-events-none absolute left-2 top-2.5 h-3 w-3 text-muted-foreground" />
+              <Input
+                className="h-8 pl-7 pr-2 text-xs"
+                placeholder="Search topics / concepts…"
+                value={treeSearch}
+                onChange={(e) => setTreeSearch(e.target.value)}
+              />
+            </div>
+          </div>
+        </div>
+
+        {/* Main grid */}
+        <div className="grid flex-1 grid-cols-2 gap-0">
+          {/* LEFT SIDE: AI + mappings */}
+          <div className="border-r">
+            <ScrollArea className="h-full px-3 py-3">
+              <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                AI & mappings for selected question
+              </h3>
+
+              {!selectedQuestion && (
+                <p className="text-xs text-muted-foreground">
+                  Select a question on the left to see AI suggestions and
+                  mappings.
+                </p>
+              )}
+
+              {selectedQuestion && (
+                <div className="space-y-4 text-xs">
+                  {/* Question */}
+                  <div>
+                    <div className="mb-1 text-[11px] font-medium text-muted-foreground">
+                      Question
+                    </div>
+                    <div className="rounded-md bg-muted/60 p-2">
+                      <div className="mb-1 text-[11px] font-semibold">
+                        Q
+                        {selectedQuestion.question_number ||
+                          selectedQuestion.question_order ||
+                          "-"}
+                        {selectedQuestion.section && (
+                          <Badge
+                            variant="outline"
+                            className="ml-1 text-[9px] h-4 px-1.5"
+                          >
+                            Sec {selectedQuestion.section}
+                          </Badge>
+                        )}
+                      </div>
+                      <div className="text-[11px] leading-snug">
+                        {truncate(selectedQuestion.question_text, 280)}
+                      </div>
+                      {typeof selectedQuestion.marks === "number" && (
+                        <div className="mt-1 text-[10px] text-muted-foreground">
+                          Marks:{" "}
+                          <span className="font-medium">
+                            {selectedQuestion.marks}
+                          </span>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* AI highlight (works even if no tree) */}
+                  {(selectedQuestion.ai_topic ||
+                    selectedQuestion.ai_subtopic ||
+                    selectedQuestion.ai_concept ||
+                    selectedQuestion.ai_chapter_id) && (
+                    <div className="rounded border border-amber-200 bg-amber-50 p-2 text-[11px]">
+                      <div className="font-semibold mb-1">
+                        AI Suggested Mapping
+                      </div>
+                      <div className="space-y-0.5">
+                        <div>
+                          <span className="font-medium">Chapter: </span>
+                          {(() => {
+                            const chapterId =
+                              selectedQuestion.ai_chapter_id ||
+                              aiNodeForSelected?.chapter_id ||
+                              null;
+                            if (!chapterId) return "—";
+                            const ch = chapters.find(
+                              (c) => c.id === chapterId
+                            );
+                            return ch?.chapter_name || "Unknown chapter";
+                          })()}
+                        </div>
+                        <div>
+                          <span className="font-medium">Topic: </span>
+                          {selectedQuestion.ai_topic || "—"}
+                        </div>
+                        <div>
+                          <span className="font-medium">Subtopic: </span>
+                          {selectedQuestion.ai_subtopic || "—"}
+                        </div>
+                        <div>
+                          <span className="font-medium">Concept: </span>
+                          {selectedQuestion.ai_concept || "—"}
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* AI suggested node in tree */}
+                  <div>
+                    <div className="mb-1 text-[11px] font-medium text-muted-foreground">
+                      AI suggested node in chapter-tree
+                    </div>
+                    {(selectedQuestion.ai_topic ||
+                      selectedQuestion.ai_subtopic ||
+                      selectedQuestion.ai_concept) && (
+                      <div className="rounded-md border border-dashed p-2 text-[11px]">
+                        <div className="mb-1 text-[11px] text-muted-foreground">
+                          {[
+                            selectedQuestion.ai_topic,
+                            selectedQuestion.ai_subtopic,
+                            selectedQuestion.ai_concept,
+                          ]
+                            .filter(Boolean)
+                            .join(" → ")}
+                        </div>
+
+                        {aiNodeForSelected ? (
+                          <div className="mt-1">
+                            <div className="text-[10px] text-muted-foreground">
+                              Linked concept in tree:
+                            </div>
+                            <div className="text-[11px] font-semibold">
+                              {aiNodeForSelected.title}
+                            </div>
+                            <div className="mt-0.5 text-[10px] text-muted-foreground">
+                              Chapter:{" "}
+                              <span className="font-medium">
+                                {
+                                  chapters.find(
+                                    (c) =>
+                                      c.id === aiNodeForSelected.chapter_id
+                                  )?.chapter_name
+                                }
+                              </span>
+                            </div>
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              className="mt-2 h-7 px-2 text-[11px]"
+                              onClick={() =>
+                                void assignMapping(
+                                  selectedQuestion.id,
+                                  aiNodeForSelected.id,
+                                  "addOnly",
+                                  "ai"
+                                )
+                              }
+                              disabled={
+                                mappedNodeIdsByRelation.concept.has(
+                                  aiNodeForSelected.id
+                                ) || saving
+                              }
+                            >
+                              <Link2 className="mr-1 h-3 w-3" />
+                              {mappedNodeIdsByRelation.concept.has(
+                                aiNodeForSelected.id
+                              )
+                                ? "AI mapping applied"
+                                : "Accept AI mapping"}
+                            </Button>
+                          </div>
+                        ) : (
+                          <div className="mt-1 text-[10px] text-muted-foreground">
+                            AI suggestion exists, but the exact node is not
+                            found in the current chapter-tree. Build or refresh
+                            the tree, then map manually.
+                          </div>
+                        )}
+                      </div>
+                    )}
+
+                    {!selectedQuestion.ai_topic &&
+                      !selectedQuestion.ai_subtopic &&
+                      !selectedQuestion.ai_concept && (
+                        <p className="text-[11px] text-muted-foreground">
+                          No AI mapping stored for this question yet.
+                        </p>
+                      )}
+                  </div>
+
+                  {/* Current mappings */}
+                  <div>
+                    <div className="mb-1 text-[11px] font-medium text-muted-foreground">
+                      Current mapping for this question
+                    </div>
+
+                    {mappingsForSelectedQuestion.length === 0 ? (
+                      <p className="text-[11px] text-muted-foreground">
+                        Not mapped yet.
+                      </p>
+                    ) : (
+                      <div className="space-y-3">
+                        {/* Topic */}
+                        <div>
+                          <div className="text-[10px] font-bold text-sky-600 uppercase mb-1">
+                            Topic
+                          </div>
+                          {mappingsForSelectedQuestion
+                            .filter((m) => m.relation_type === "topic")
+                            .map((m) => {
+                              const n = treeFlat.find(
+                                (t) => t.id === m.chapter_tree_node_id
+                              );
+                              if (!n) return null;
+                              const w = m.weight ?? 1;
+                              return (
+                                <div
+                                  key={`${m.pyp_question_id}-${m.chapter_tree_node_id}-topic`}
+                                  className="bg-sky-50 rounded p-2 text-[11px] border border-sky-200 mb-1"
+                                >
+                                  <div className="font-semibold text-sky-700">
+                                    {n.title}
+                                  </div>
+                                  <div className="mt-1 text-[10px] text-sky-700/80">
+                                    weight {w.toFixed(2)}
+                                  </div>
+                                  <div className="h-1 bg-sky-200 rounded mt-1 overflow-hidden">
+                                    <div
+                                      className="h-full bg-sky-500"
+                                      style={{
+                                        width: `${Math.min(100, w * 100)}%`,
+                                      }}
+                                    />
+                                  </div>
+                                </div>
+                              );
+                            })}
+                        </div>
+
+                        {/* Subtopics */}
+                        <div>
+                          <div className="text-[10px] font-bold text-violet-600 uppercase mb-1">
+                            Subtopics
+                          </div>
+                          {mappingsForSelectedQuestion
+                            .filter((m) => m.relation_type === "subtopic")
+                            .map((m) => {
+                              const n = treeFlat.find(
+                                (t) => t.id === m.chapter_tree_node_id
+                              );
+                              if (!n) return null;
+                              const w = m.weight ?? 1;
+                              return (
+                                <div
+                                  key={`${m.pyp_question_id}-${m.chapter_tree_node_id}-subtopic`}
+                                  className="bg-violet-50 rounded p-2 text-[11px] border border-violet-200 mb-1"
+                                >
+                                  <div className="font-semibold text-violet-700">
+                                    {n.title}
+                                  </div>
+                                  <div className="mt-1 text-[10px] text-violet-700/80">
+                                    weight {w.toFixed(2)}
+                                  </div>
+                                  <div className="h-1 bg-violet-200 rounded mt-1 overflow-hidden">
+                                    <div
+                                      className="h-full bg-violet-500"
+                                      style={{
+                                        width: `${Math.min(100, w * 100)}%`,
+                                      }}
+                                    />
+                                  </div>
+                                </div>
+                              );
+                            })}
+                        </div>
+
+                        {/* Concepts */}
+                        <div>
+                          <div className="text-[10px] font-bold text-emerald-600 uppercase mb-1">
+                            Concepts
+                          </div>
+                          {mappingsForSelectedQuestion
+                            .filter((m) => m.relation_type === "concept")
+                            .map((m) => {
+                              const n = treeFlat.find(
+                                (t) => t.id === m.chapter_tree_node_id
+                              );
+                              if (!n) return null;
+                              const w = m.weight ?? 1;
+                              return (
+                                <div
+                                  key={`${m.pyp_question_id}-${m.chapter_tree_node_id}-concept`}
+                                  className="bg-emerald-50 rounded p-2 text-[11px] border border-emerald-200 mb-1"
+                                >
+                                  <div className="font-semibold text-emerald-700">
+                                    {n.title}
+                                  </div>
+                                  <div className="mt-1 text-[10px] text-emerald-700/80">
+                                    weight {w.toFixed(2)}
+                                  </div>
+                                  <div className="h-1 bg-emerald-200 rounded mt-1 overflow-hidden">
+                                    <div
+                                      className="h-full bg-emerald-500"
+                                      style={{
+                                        width: `${Math.min(100, w * 100)}%`,
+                                      }}
+                                    />
+                                  </div>
+                                </div>
+                              );
+                            })}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
+            </ScrollArea>
+          </div>
+
+          {/* RIGHT SIDE: TREE */}
+          <div>
+            <ScrollArea className="h-full px-3 py-3">
+              <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                Chapter-tree
+              </h3>
+
+              {!selectedChapterId && (
+                <p className="text-xs text-muted-foreground">
+                  Select a chapter from the middle panel to view its tree.
+                </p>
+              )}
+
+              {selectedChapterId && chapterTreeForSelected.length === 0 && (
+                <p className="text-xs text-muted-foreground">
+                  No concept tree nodes found for this chapter. Build the
+                  chapter-tree first. AI suggestions are still visible on the
+                  left.
+                </p>
+              )}
+
+              {selectedChapterId &&
+                chapterTreeForSelected.map((node) => renderTreeNode(node))}
+            </ScrollArea>
+          </div>
+        </div>
+
+        {/* FOOTER: manual toggle */}
+        <div className="flex items-center justify-between border-t px-3 py-2 text-[11px]">
+          <div className="flex flex-col gap-0.5 text-muted-foreground">
+            <span>
+              Selected Q:{" "}
+              <span className="font-medium text-foreground">
+                {selectedQuestion
+                  ? selectedQuestion.question_number ||
+                    selectedQuestion.question_order ||
+                    selectedQuestion.id.slice(0, 6)
+                  : "None"}
+              </span>
+            </span>
+            <span>
+              Selected Concept:{" "}
+              <span className="font-medium text-foreground">
+                {selectedNodeId
+                  ? treeFlat.find((n) => n.id === selectedNodeId)?.title ||
+                    selectedNodeId
+                  : "None"}
+              </span>
+            </span>
+          </div>
+          <Button
+            size="sm"
+            disabled={!selectedQuestionId || !selectedNodeId || saving}
+            onClick={() => {
+              if (!selectedQuestionId || !selectedNodeId) return;
+              void assignMapping(
+                selectedQuestionId,
+                selectedNodeId,
+                "toggle",
+                "manual"
+              );
+            }}
+          >
+            <LinkIcon className="mr-1 h-3 w-3" />
+            {(() => {
+              if (!selectedQuestionId || !selectedNodeId)
+                return "Toggle mapping";
+              const node = treeFlat.find((n) => n.id === selectedNodeId);
+              if (!node) return "Toggle mapping";
+              const relType = relationLabel(node.node_type);
+              const mapped = mappingsForSelectedQuestion.some(
+                (m) =>
+                  m.chapter_tree_node_id === selectedNodeId &&
+                  m.relation_type === relType &&
+                  m.paper_id === syllabusPaperId
+              );
+              return mapped ? "Remove mapping" : "Assign mapping";
+            })()}
+          </Button>
+        </div>
+      </div>
+    </div>
+  );
+}

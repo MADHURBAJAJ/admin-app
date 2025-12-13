@@ -34,7 +34,7 @@ export default function HomePage() {
   ];
 
   return (
-    <main className="min-h-screen bg-gradient-to-br from-gray-50 to-gray-100 flex flex-col items-center py-10">
+    <main className="min-h-screen bg-linear-to-br from-gray-50 to-gray-100 flex flex-col items-center py-10">
       <h1 className="text-4xl font-extrabold text-gray-800 mb-10 tracking-tight">
         Curriculum Admin Dashboard
       </h1>
@@ -45,7 +45,7 @@ export default function HomePage() {
             key={i}
             whileHover={{ scale: 1.05 }}
             whileTap={{ scale: 0.98 }}
-            className={`cursor-pointer p-6 rounded-2xl shadow-md text-white bg-gradient-to-br ${card.color}`}
+            className={`cursor-pointer p-6 rounded-2xl shadow-md text-white bg-linear-to-br ${card.color}`}
             onClick={() => router.push(card.link)}
           >
             <h2 className="text-2xl font-semibold mb-2">{card.title}</h2>
