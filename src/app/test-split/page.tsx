@@ -1,4 +1,5 @@
-import SplitTab from "@/components/pyp/SplitTab";
+import SplitTab from "@/modules/pyp/components/SplitTab";
+
 
 export default function TestSplitPage() {
   return (

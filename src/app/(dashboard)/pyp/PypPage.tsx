@@ -4,12 +4,13 @@ import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabaseClient";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 
-import UploadTab from "@/components/pyp/UploadTab";
-import PapersTab from "@/components/pyp/PapersTab";
-import ExtractTab from "@/components/pyp/ExtractTab";
-import SplitTab from "@/components/pyp/SplitTab";
-import MapTab from "@/components/pyp/MapTab";
-import HeatmapTab from "@/components/pyp/HeatmapTab";
+import UploadTab from "@/modules/pyp/components/UploadTab";
+import PapersTab from "@/modules/pyp/components/PapersTab";
+import ExtractTab from "@/modules/pyp/components/ExtractTab";
+import SplitTab from "@/modules/pyp/components/SplitTab";
+import MapTab from "@/modules/pyp/components/MapTab";
+import HeatmapTab from "@/modules/pyp/components/HeatmapTab";
+
 
 
 const normalize = (rows: any[] = [], key: string) =>

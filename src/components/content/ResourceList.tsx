@@ -2,8 +2,10 @@
 
 import { useState, useCallback } from "react";
 import { toast } from "sonner";
-import ResourceListV2 from "@/components/content/ResourceListV2";
 import type { HierarchyObject } from "@/types/hierarchy";
+
+// ✅ CORRECT import
+import ResourceListV2 from "@/modules/chapter-resources/components/ResourceListV2";
 
 type ResourceListProps = {
   chapterId: string;
@@ -18,43 +20,48 @@ type ResourceListProps = {
 
 /**
  * ✅ ResourceList Wrapper
- * Acts as a bridge between the ContentPage and ResourceListV2.
- * Handles refresh flag toggling and provides an AI-send handler.
+ * Acts as a bridge between ContentPage and ResourceListV2.
+ * Handles refresh toggling and AI-send forwarding.
  */
 export default function ResourceList({
   chapterId,
   hierarchy,
-  onAISendAction, // parent’s handler
+  onAISendAction,
 }: ResourceListProps) {
-  // Force refresh trigger — toggled when uploads or deletes happen
+  // 🔁 Force refresh trigger
   const [refreshFlag, setRefreshFlag] = useState(false);
 
-  // Manual refresh option for child
+  // 🔄 Manual refresh exposed to child
   const fetchContents = useCallback(() => {
-    console.log("🔄 Manual refresh triggered from parent.");
+    console.log("🔄 Manual refresh triggered from ResourceList");
     setRefreshFlag((prev) => !prev);
   }, []);
 
   /**
-   * 🔥 FIXED WRAPPER:
-   * Now accepts 3 arguments and forwards all 3 to ContentPage.
+   * 🤖 AI send wrapper
+   * Simply forwards args to parent handler with safety
    */
   const handleAISendWrapper = async (
-  purpose: string,
-  prompt: string,
-  selectedResources: any[],
-  chapterId: string
-) => {
-  try {
-    const out = await onAISendAction(purpose, prompt, selectedResources, chapterId);
-    console.log("📩 [ResourceList Wrapper] Parent returned:", out);
-    return out;
-  } catch (err) {
-    console.error("❌ [ResourceList Wrapper] Error:", err);
-    toast.error("❌ Failed to process AI request.");
-    return null;
-  }
-};
+    purpose: string,
+    prompt: string,
+    selectedResources: any[],
+    chapterId: string
+  ) => {
+    try {
+      const result = await onAISendAction(
+        purpose,
+        prompt,
+        selectedResources,
+        chapterId
+      );
+      console.log("📩 [ResourceList] AI response:", result);
+      return result;
+    } catch (err) {
+      console.error("❌ [ResourceList] AI send failed:", err);
+      toast.error("❌ Failed to process AI request.");
+      return null;
+    }
+  };
 
   return (
     <div className="mt-4">
@@ -63,10 +70,7 @@ export default function ResourceList({
         hierarchy={hierarchy}
         refreshFlag={refreshFlag}
         refreshAction={fetchContents}
-        onAISendAction={(purpose, prompt, selectedResources, chapterId) =>
-  handleAISendWrapper(purpose, prompt, selectedResources, chapterId)
-}
-
+        onAISendAction={handleAISendWrapper}
       />
     </div>
   );
