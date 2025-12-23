@@ -21,7 +21,9 @@ import {
   ArrowLeft,
   Trash2,
   Sparkles,
+  Loader2,
 } from "lucide-react";
+import { buildQueryParams } from "@/lib/buildQueryParams";
 
 type Chapter = {
   id: string;
@@ -78,20 +80,87 @@ export default function ChapterList({
       if (!items.length) return;
 
       const chapterIds = items.map((c) => c.id);
+      // Only consider a chapter to "have a tree" when a root topic node exists.
+      // This prevents false positives from other non-root nodes.
       const { data, error } = await supabase
         .from("chapter_tree")
         .select("chapter_id")
-        .in("chapter_id", chapterIds);
+        .in("chapter_id", chapterIds)
+        .eq("node_type", "topic")
+        .is("parent_id", null);
 
       if (error) return console.error(error);
 
       const m: Record<string, boolean> = {};
       data.forEach((d) => (m[d.chapter_id] = true));
+      // If a recent tree was just created (optimistic flow), honor that too.
+      try {
+        if (typeof window !== "undefined") {
+          const created = localStorage.getItem("chapter_tree_created");
+          const creating = localStorage.getItem("chapter_tree_creating");
+          if (created && chapterIds.includes(created)) {
+            m[created] = true;
+            localStorage.removeItem("chapter_tree_created");
+          }
+
+          // reflect in-progress creation as well
+          if (creating && chapterIds.includes(creating)) {
+            m[creating] = false; // ensure key exists in map (false means not yet in DB)
+          }
+        }
+      } catch (e) {
+        // ignore storage errors
+      }
+
       setTreeExists(m);
     };
 
     loadTreeStatus();
-  }, [items]);
+  }, [items, subjectId, paperId, groupId]);
+
+  useEffect(() => {
+    const onStorage = (ev: StorageEvent) => {
+      try {
+        if (ev.key === "chapter_tree_created" && ev.newValue) {
+          // mark created chapter as having a tree
+          setTreeExists((prev) => ({ ...(prev || {}), [ev.newValue as string]: true }));
+          try {
+            localStorage.removeItem("chapter_tree_created");
+          } catch (e) {}
+        }
+
+        if (ev.key === "chapter_tree_creating") {
+          const v = ev.newValue;
+          setCreatingId(v || null);
+        }
+      } catch (e) {
+        // ignore
+      }
+    };
+
+    if (typeof window !== "undefined") {
+      window.addEventListener("storage", onStorage);
+    }
+
+    return () => {
+      if (typeof window !== "undefined") {
+        window.removeEventListener("storage", onStorage);
+      }
+    };
+  }, []);
+
+  // reflect in-progress creation flag from storage so we can show spinners/disabled buttons
+  const [creatingId, setCreatingId] = useState<string | null>(null);
+  useEffect(() => {
+    try {
+      if (typeof window !== "undefined") {
+        const creating = localStorage.getItem("chapter_tree_creating");
+        setCreatingId(creating || null);
+      }
+    } catch (e) {
+      setCreatingId(null);
+    }
+  }, [subjectId, paperId, groupId]);
 
   /* -------------------------------------------------------
      DRAG HANDLERS
@@ -145,6 +214,7 @@ export default function ChapterList({
         level: newLevel,
         subject_id: subjectId || null,
         paper_id: paperId || null,
+        group_id: groupId || null,
       })
       .eq("id", id);
 
@@ -171,6 +241,7 @@ export default function ChapterList({
         level: newLevel,
         subject_id: subjectId || null,
         paper_id: paperId || null,
+        group_id: groupId || null,
       })
       .eq("id", id);
 
@@ -255,17 +326,23 @@ export default function ChapterList({
      NAVIGATION
   ------------------------------------------------------- */
   const handleManageContent = (id: string) => {
-    const param = subjectId
-      ? `subject_id=${subjectId}`
-      : `paper_id=${paperId}`;
-    router.push(`/content?${param}&chapter_id=${id}`);
+    // Require at least a subject or a paper to be present. Group alone is not sufficient.
+    if (!subjectId && !paperId) {
+      return alert("Select a subject or paper before managing content.");
+    }
+    const q = buildQueryParams({ subject_id: subjectId, paper_id: paperId, group_id: groupId });
+    const prefix = q ? `?${q}&` : `?`;
+    router.push(`/content${prefix}chapter_id=${encodeURIComponent(id)}`);
   };
 
   const goToTree = (id: string) => {
-    const param = subjectId
-      ? `subject_id=${subjectId}`
-      : `paper_id=${paperId}`;
-    router.push(`/tree?chapter_id=${id}&${param}`);
+    // Require at least a subject or a paper to be present. Group alone is not sufficient.
+    if (!subjectId && !paperId) {
+      return alert("Select a subject or paper before opening the tree.");
+    }
+    const q = buildQueryParams({ subject_id: subjectId, paper_id: paperId, group_id: groupId });
+    const prefix = q ? `?chapter_id=${encodeURIComponent(id)}&${q}` : `?chapter_id=${encodeURIComponent(id)}`;
+    router.push(`/tree${prefix}`);
   };
 
   /* -------------------------------------------------------
@@ -415,9 +492,19 @@ export default function ChapterList({
                     <button
                       onClick={() => goToTree(c.id)}
                       className="flex items-center gap-1 bg-green-600 text-white px-3 py-1 rounded-full text-xs"
+                      disabled={creatingId === c.id}
                     >
                       <Sparkles size={14} />
-                      {treeExists[c.id] ? "Manage Tree" : "Create Tree"}
+                      {creatingId === c.id ? (
+                        <span className="flex items-center gap-2">
+                          <Loader2 className="animate-spin" size={14} />
+                          Creating…
+                        </span>
+                      ) : treeExists[c.id] ? (
+                        "Manage Tree"
+                      ) : (
+                        "Create Tree"
+                      )}
                     </button>
                   </>
                 )}

@@ -1,18 +1,28 @@
+export const runtime = "nodejs";
+
 import { NextResponse } from "next/server";
+import { OpenAI } from "openai";
 import { createClient } from "@supabase/supabase-js";
 
+// ----------------------------------------------------------
+// 🔧 ENV + CLIENTS
+// ----------------------------------------------------------
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
   process.env.SUPABASE_SERVICE_ROLE_KEY!
 );
 
-/**
- * AUTO RECONSTRUCT PYP PAPER
- * Triggered automatically after extraction.
- */
+const openai = new OpenAI({
+  apiKey: process.env.OPENAI_API_KEY!,
+});
+
+// ----------------------------------------------------------
+// 🧠 AUTO RECONSTRUCT PYP PAPER
+// ----------------------------------------------------------
 export async function POST(req: Request) {
   try {
     const { pyp_id } = await req.json();
+
     if (!pyp_id) {
       return NextResponse.json(
         { success: false, error: "Missing pyp_id" },
@@ -20,18 +30,20 @@ export async function POST(req: Request) {
       );
     }
 
-    console.log("🚀 Auto Reconstruction Started for:", pyp_id);
+    console.log("🚀 Auto Reconstruction Started:", pyp_id);
 
-    // 1️⃣ Load PYP row
+    // ------------------------------------------------------
+    // 1️⃣ Load PYP paper
+    // ------------------------------------------------------
     const { data: pyp, error: pypErr } = await supabase
       .from("pyp_papers")
-      .select("*")
+      .select("id, raw_text, attempt_label")
       .eq("id", pyp_id)
       .single();
 
     if (pypErr || !pyp) {
       return NextResponse.json(
-        { success: false, error: "Paper not found" },
+        { success: false, error: "PYP paper not found" },
         { status: 404 }
       );
     }
@@ -41,118 +53,110 @@ export async function POST(req: Request) {
         .from("pyp_papers")
         .update({
           reconstructed_status: "FAILED",
-          reconstructed_log: "OCR output too short for reconstruction",
+          reconstructed_log: "OCR text too short for reconstruction",
         })
         .eq("id", pyp_id);
 
       return NextResponse.json({
         success: false,
-        error: "Raw OCR text is empty or too short",
+        error: "OCR text empty or too short",
       });
     }
 
-    console.log("📄 Raw OCR text found, length:", pyp.raw_text.length);
+    console.log("📄 OCR length:", pyp.raw_text.length);
 
-    // 2️⃣ Load prompt template for reconstruction
-    const { data: template, error: promptErr } = await supabase
+    // ------------------------------------------------------
+    // 2️⃣ Load AI prompt template
+    // ------------------------------------------------------
+    const { data: template, error: tplErr } = await supabase
       .from("ai_prompt_templates")
-      .select("*")
+      .select("system_prompt, user_prompt")
       .eq("purpose_key", "pyp_reconstruct")
       .single();
 
-    if (promptErr || !template) {
+    if (tplErr || !template) {
       await supabase
         .from("pyp_papers")
         .update({
           reconstructed_status: "FAILED",
-          reconstructed_log: "Prompt template missing: pyp_reconstruct",
-        })
-        .eq("id", pyp_id);
-
-      return NextResponse.json({
-        success: false,
-        error: "Missing prompt template for pyp_reconstruct",
-      });
-    }
-
-    console.log("🧠 Loaded reconstruction prompt template");
-
-    // 3️⃣ Build final user prompt by inserting raw OCR text
-    const finalPrompt =
-      (template.system_prompt || "") +
-      "\n\n" +
-      template.user_prompt?.replace("{{extracted_text}}", pyp.raw_text);
-
-    console.log("📝 Prompt prepared, sending to AI…");
-
-    // 4️⃣ Build resource object for /api/ai/run
-    const selectedResources = [
-      {
-        id: pyp.id,
-        title: pyp.attempt_label || "Question Paper",
-        content_type: "pyp_raw",
-        extracted_text: pyp.raw_text,
-        file_path: null,
-        storage_path: null,
-        file_url: null,
-      },
-    ];
-
-    // 5️⃣ Run AI - call your existing AI pipeline
-    const aiResponse = await fetch(
-      `${process.env.NEXT_PUBLIC_BASE_URL}/api/ai/run`,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          purpose: "pyp_reconstruct",
-          prompt: finalPrompt,
-          selectedResources,
-          chapter_id: "pyp-mode",
-          pyp_id: pyp_id,
-          saveToDb: true, // ensures save-output writes to pyp_ai_outputs
-        }),
-      }
-    );
-
-    const aiJson = await aiResponse.json();
-
-    if (!aiResponse.ok) {
-      console.error("❌ AI reconstruction error:", aiJson);
-
-      await supabase
-        .from("pyp_papers")
-        .update({
-          reconstructed_status: "FAILED",
-          reconstructed_log: aiJson.error || "AI reconstruction failed",
+          reconstructed_log: "Missing AI prompt template: pyp_reconstruct",
         })
         .eq("id", pyp_id);
 
       return NextResponse.json(
-        { success: false, error: aiJson.error },
+        { success: false, error: "Prompt template missing" },
         { status: 500 }
       );
     }
 
-    console.log("✅ AI reconstruction completed:", aiJson.thread_id);
+    // ------------------------------------------------------
+    // 3️⃣ Build final prompt
+    // ------------------------------------------------------
+    const finalPrompt =
+      (template.system_prompt || "") +
+      "\n\n" +
+      template.user_prompt.replace("{{extracted_text}}", pyp.raw_text);
 
-    // 6️⃣ Mark DONE in pyp table
+    console.log("🧠 Prompt prepared, calling OpenAI…");
+
+    // ------------------------------------------------------
+    // 4️⃣ Call OpenAI (direct, simple)
+    // ------------------------------------------------------
+    const aiResponse = await openai.responses.create({
+      model: "gpt-4.1",
+      input: finalPrompt,
+    });
+
+    const reconstructedText = aiResponse.output_text ?? "";
+
+
+    if (!reconstructedText || reconstructedText.length < 50) {
+      throw new Error("AI returned empty or invalid reconstruction");
+    }
+
+    console.log("✅ AI reconstruction received. Length:", reconstructedText.length);
+
+    // ------------------------------------------------------
+    // 5️⃣ Save reconstructed output
+    // ------------------------------------------------------
+    const { error: saveErr } = await supabase
+      .from("pyp_papers")
+      .update({
+        reconstructed_text: reconstructedText,
+        reconstructed_status: "DONE",
+        reconstructed_log: "Auto reconstruction completed successfully",
+        reconstructed_at: new Date().toISOString(),
+      })
+      .eq("id", pyp_id);
+
+    if (saveErr) {
+      console.error("❌ Failed to save reconstruction:", saveErr);
+      throw new Error("Failed to save reconstructed output");
+    }
+
+    // ------------------------------------------------------
+    // 6️⃣ Mark PYP as DONE
+    // ------------------------------------------------------
     await supabase
       .from("pyp_papers")
       .update({
         reconstructed_status: "DONE",
-        reconstructed_log: "Reconstruction completed and saved to pyp_ai_outputs",
+        reconstructed_log: "Auto reconstruction completed successfully",
       })
       .eq("id", pyp_id);
 
+    console.log("🎉 Auto reconstruction DONE:", pyp_id);
+
+    // ------------------------------------------------------
+    // 7️⃣ Return response
+    // ------------------------------------------------------
     return NextResponse.json({
       success: true,
       pyp_id,
-      thread: aiJson.thread_id,
-      message: "Auto reconstruction completed successfully",
+      length: reconstructedText.length,
     });
   } catch (err: any) {
-    console.error("💥 Auto-reconstruct server error:", err);
+    console.error("💥 AUTO-RECONSTRUCT ERROR:", err);
 
     return NextResponse.json(
       { success: false, error: err.message },

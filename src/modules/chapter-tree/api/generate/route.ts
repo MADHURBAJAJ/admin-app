@@ -3,13 +3,11 @@ export const runtime = "nodejs";
 
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
-import crypto from "crypto";
 
 import { openai } from "@/lib/openai";
 
 // TREE UTILITIES
-import { flattenAssistantTree } from "@/modules/chapter-tree/lib";
-import { validateTree } from "@/modules/chapter-tree/lib";
+import { flattenAssistantTree, validateTree } from "@/modules/chapter-tree/lib";
 
 // PREPROCESSORS
 import { normalizeExtractedText_base } from "@/lib/preprocess/base";
@@ -19,6 +17,8 @@ import { normalizeExtractedText_icaiModule } from "@/lib/preprocess/icaiModule";
 import { chunkText } from "@/lib/ai/utils/textChunker";
 import { uploadTextChunk } from "@/lib/ai/utils/fileUploader";
 import { CHAPTER_TREE_PROMPT } from "@/modules/chapter-tree/prompts/chapterTree.prompt";
+import { CHAPTER_TREE_OUTLINE_PROMPT } from "@/modules/chapter-tree/prompts/chapterTreeOutline.prompt";
+import { CHAPTER_TREE_CONCEPTS_PROMPT } from "@/modules/chapter-tree/prompts/chapterTreeConcepts.prompt";
 
 // TYPES
 import { AssistantTreeNode } from "@/modules/chapter-tree/types";
@@ -26,7 +26,8 @@ import { AssistantTreeNode } from "@/modules/chapter-tree/types";
 // ENV
 const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL!;
 const SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY!;
-const CHAPTER_TREE_ASSISTANT_ID = process.env.CHAPTER_TREE_ASSISTANT_ID;
+const CHAPTER_TREE_ASSISTANT_ID = process.env.CHAPTER_TREE_ASSISTANT_ID!;
+const MAX_ASSISTANT_ATTACHMENTS = 10;
 
 const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY);
 
@@ -53,6 +54,23 @@ function extractJsonFromText(text: string): any | null {
     return null;
   }
 }
+function parseJsonWithRepair(raw: string): any | null {
+  // 1️⃣ First attempt: normal parse
+  const direct = extractJsonFromText(raw);
+  if (direct) return direct;
+
+  // 2️⃣ Repair attempt: trim garbage before/after JSON
+  try {
+    const trimmed = raw
+      .replace(/^[\s\S]*?([\[{])/m, "$1")   // keep from first { or [
+      .replace(/([\]}])[\s\S]*$/m, "$1");  // keep till last } or ]
+
+    return extractJsonFromText(trimmed);
+  } catch {
+    return null;
+  }
+}
+
 
 /* ----------------------------------------------------------
    Preprocess ICAI text for tree generation
@@ -75,8 +93,10 @@ function preprocessForTree(rawText: string, row: any) {
 
 /* ----------------------------------------------------------
    POST /api/chapter-tree/generate
+   Modes:
+   - overwrite (default): saves the tree
+   - preview: returns tree without saving
 ---------------------------------------------------------- */
-
 export async function POST(req: Request) {
   const started = Date.now();
 
@@ -91,7 +111,10 @@ export async function POST(req: Request) {
     const { chapter_id, mode = "overwrite" } = await req.json();
 
     if (!chapter_id) {
-      return NextResponse.json({ error: "chapter_id is required" }, { status: 400 });
+      return NextResponse.json(
+        { error: "chapter_id is required" },
+        { status: 400 }
+      );
     }
 
     /* ------------------------------------------------------
@@ -103,9 +126,7 @@ export async function POST(req: Request) {
       .eq("id", chapter_id)
       .single();
 
-    if (chapErr) {
-      console.error("❌ Chapter load error:", chapErr);
-    }
+    if (chapErr) console.error("❌ Chapter load error:", chapErr);
 
     const chapterName = chap?.chapter_name || `Chapter ${chapter_id.slice(0, 6)}`;
 
@@ -131,6 +152,7 @@ export async function POST(req: Request) {
     /* ------------------------------------------------------
        3️⃣ Preprocess + chunk + upload to OpenAI
     ------------------------------------------------------ */
+    const chunkTexts: { index: number; text: string }[] = [];
     const fileIds: string[] = [];
 
     for (const row of usable) {
@@ -141,37 +163,60 @@ export async function POST(req: Request) {
       for (let i = 0; i < chunks.length; i++) {
         const fileId = await uploadTextChunk(chunks[i], row.id, i + 1);
         fileIds.push(fileId);
+
+        chunkTexts.push({
+          index: chunkTexts.length + 1,
+          text: chunks[i],
+        });
       }
     }
 
-    if (!fileIds.length) {
+    if (fileIds.length === 0) {
       return NextResponse.json({ error: "No chunks uploaded" }, { status: 400 });
     }
+
+    const isLargeChapter = fileIds.length > MAX_ASSISTANT_ATTACHMENTS;
+
+    console.log("📘 Chapter chunks", {
+      chapter_id,
+      totalChunks: fileIds.length,
+      isLargeChapter,
+    });
 
     /* ------------------------------------------------------
        4️⃣ Create AI thread
     ------------------------------------------------------ */
     const thread = await openai.beta.threads.create();
 
-    // RULES message
     await openai.beta.threads.messages.create(thread.id, {
       role: "assistant",
       content: `
 You MUST use file_search for all text reconstruction.
 You MUST NOT answer without calling file_search.
-You MUST build complete ICAI Topic → Subtopic → Concept hierarchy.
-      `.trim(),
+`.trim(),
     });
 
     /* ------------------------------------------------------
        5️⃣ User message with file_search attachments
+          - small chapter: full-tree prompt
+          - large chapter: outline-only prompt
     ------------------------------------------------------ */
-    const userPrompt = CHAPTER_TREE_PROMPT(chapterName, chapter_id);
+    const userPrompt = isLargeChapter
+      ? CHAPTER_TREE_OUTLINE_PROMPT(chapterName, chapter_id)
+      : CHAPTER_TREE_PROMPT(chapterName, chapter_id);
+
+    const HALF = Math.floor(MAX_ASSISTANT_ATTACHMENTS / 2);
+    const limitedFileIds =
+      fileIds.length <= MAX_ASSISTANT_ATTACHMENTS
+        ? fileIds
+        : fileIds.slice(0, HALF).concat(fileIds.slice(-HALF));
+
+    console.log("📎 Attachments sent:", limitedFileIds.length);
 
     await openai.beta.threads.messages.create(thread.id, {
       role: "user",
       content: userPrompt,
-      attachments: fileIds.map((fid) => ({
+      attachments: limitedFileIds.map((fid) => ({
         file_id: fid,
         tools: [{ type: "file_search" as const }],
       })),
@@ -182,10 +227,9 @@ You MUST build complete ICAI Topic → Subtopic → Concept hierarchy.
     ------------------------------------------------------ */
     let run = await openai.beta.threads.runs.create(thread.id, {
       assistant_id: CHAPTER_TREE_ASSISTANT_ID,
-      instructions: "Return **ONLY pure JSON**, no markdown."
+      instructions: "Return ONLY pure JSON (no markdown).",
     });
 
-    // Poll until completed
     while (run.status === "queued" || run.status === "in_progress") {
       await new Promise((r) => setTimeout(r, 1500));
       run = await openai.beta.threads.runs.retrieve(run.id, {
@@ -215,20 +259,219 @@ You MUST build complete ICAI Topic → Subtopic → Concept hierarchy.
       if (block.type === "text") raw += block.text.value;
     }
 
-    const json = extractJsonFromText(raw);
-    if (!json) {
-      return NextResponse.json(
-        { error: "Invalid JSON from assistant" },
-        { status: 500 }
-      );
+    let json = parseJsonWithRepair(raw);
+
+if (!json) {
+  console.warn("⚠️ Invalid JSON on first attempt. Retrying with correction prompt.");
+
+  // Ask assistant to FIX its own output
+  await openai.beta.threads.messages.create(thread.id, {
+    role: "user",
+    content: `
+Your previous response was NOT valid JSON.
+
+Return ONLY valid JSON.
+No explanation.
+No markdown.
+No comments.
+
+Fix and resend the FULL JSON.
+`.trim(),
+  });
+
+  // Re-run assistant
+  let retryRun = await openai.beta.threads.runs.create(thread.id, {
+    assistant_id: CHAPTER_TREE_ASSISTANT_ID,
+    instructions: "Return ONLY valid JSON.",
+  });
+
+  while (retryRun.status === "queued" || retryRun.status === "in_progress") {
+    await new Promise((r) => setTimeout(r, 1500));
+    retryRun = await openai.beta.threads.runs.retrieve(retryRun.id, {
+      thread_id: thread.id,
+    });
+  }
+
+  if (retryRun.status === "completed") {
+    const retryMsgs = await openai.beta.threads.messages.list(thread.id);
+    const retryMsg = retryMsgs.data.find((m) => m.role === "assistant");
+
+    let retryRaw = "";
+    for (const block of retryMsg?.content ?? []) {
+      if (block.type === "text") retryRaw += block.text.value;
     }
 
-    const tree: AssistantTreeNode[] = Array.isArray(json) ? json : [json];
+    json = parseJsonWithRepair(retryRaw);
+  }
+}
+
+// ❌ Only now we fail
+if (!json) {
+  console.error("❌ Final JSON failure", {
+    chapter_id,
+    raw_preview: raw.slice(0, 2000),
+  });
+
+  return NextResponse.json(
+    { error: "Invalid JSON from assistant after retry" },
+    { status: 500 }
+  );
+}
+
 
     /* ------------------------------------------------------
-       8️⃣ Flatten → DB rows
+       8️⃣ Small chapter: save directly
     ------------------------------------------------------ */
-    const flat = flattenAssistantTree(chapter_id, tree);
+    if (!isLargeChapter) {
+      const tree: AssistantTreeNode[] = Array.isArray(json) ? json : [json];
+      const flat = flattenAssistantTree(chapter_id, tree);
+
+      const valid = validateTree(flat);
+      if (!valid.ok) {
+        return NextResponse.json(
+          { error: "Tree validation failed", details: valid.error },
+          { status: 400 }
+        );
+      }
+
+      if (mode === "preview") {
+        return NextResponse.json({
+          success: true,
+          mode,
+          chapter_id,
+          nodes: flat.length,
+          tree,
+        });
+      }
+
+      await supabase.from("chapter_tree").delete().eq("chapter_id", chapter_id);
+
+      await supabase.from("chapter_tree").insert(
+        flat.map((n) => ({
+          id: n.id,
+          chapter_id: n.chapter_id,
+          parent_id: n.parent_id,
+          node_type: n.node_type,
+          title: n.title,
+          summary: n.summary,
+          short_explanation: n.short_explanation,
+          explanation: n.explanation,
+          node_path: n.node_path,
+          order_index: n.order_index,
+        }))
+      );
+
+      const duration = ((Date.now() - started) / 1000).toFixed(1);
+
+      return NextResponse.json({
+        success: true,
+        chapter_id,
+        nodes: flat.length,
+        mode: "single-pass",
+        duration_seconds: duration,
+      });
+    }
+
+    /* ------------------------------------------------------
+       9️⃣ Large chapter: AUTO-HYBRID
+          - json is OUTLINE from assistant
+          - extract concepts per chunk (responses API)
+          - merge deterministically
+          - save
+    ------------------------------------------------------ */
+    const outlineForLargeChapter = Array.isArray(json) ? json : [json];
+
+    console.log("🧠 Auto extracting concepts", {
+      chapter_id,
+      chunks: chunkTexts.length,
+    });
+
+    const conceptBlocks: any[] = [];
+
+    for (const chunk of chunkTexts) {
+      if (!chunk.text.trim()) continue;
+
+      const prompt = CHAPTER_TREE_CONCEPTS_PROMPT(
+        chapterName,
+        outlineForLargeChapter,
+        chunk.index
+      );
+
+      const resp = await openai.responses.create({
+        model: "gpt-4.1-mini",
+        input: prompt + "\n\n" + chunk.text,
+      });
+
+      const outputText = resp.output_text ?? "";
+      const conceptsJson = extractJsonFromText(outputText);
+
+      if (conceptsJson) {
+        conceptBlocks.push({
+          chunk_index: chunk.index,
+          data: conceptsJson,
+        });
+      }
+    }
+
+    // Merge concepts under subtopics deterministically
+    const subtopicConceptMap = new Map<string, string[]>();
+
+    for (const block of conceptBlocks) {
+      for (const item of block.data ?? []) {
+        const key = String(item?.subtopic ?? "").trim();
+        if (!key) continue;
+
+        if (!subtopicConceptMap.has(key)) subtopicConceptMap.set(key, []);
+
+        for (const concept of item?.concepts ?? []) {
+          const c = String(concept ?? "").trim();
+          if (!c) continue;
+
+          const arr = subtopicConceptMap.get(key)!;
+          if (!arr.includes(c)) arr.push(c);
+        }
+      }
+    }
+
+    const finalTree: AssistantTreeNode[] = [];
+
+    for (const t of outlineForLargeChapter as any[]) {
+      const topicTitle = String(t?.topic ?? "").trim();
+      const subtopics = Array.isArray(t?.subtopics) ? t.subtopics : [];
+
+      if (!topicTitle) continue;
+
+      const topicNode: AssistantTreeNode = {
+        title: topicTitle,
+        type: "topic",
+        children: [],
+      };
+
+      for (const s of subtopics) {
+        const sub = String(s ?? "").trim();
+        if (!sub) continue;
+
+        const subNode: AssistantTreeNode = {
+          title: sub,
+          type: "subtopic",
+          children: [],
+        };
+
+        const concepts = subtopicConceptMap.get(sub) || [];
+        for (const c of concepts) {
+          subNode.children!.push({
+            title: c,
+            type: "concept",
+          });
+        }
+
+        topicNode.children!.push(subNode);
+      }
+
+      finalTree.push(topicNode);
+    }
+
+    const flat = flattenAssistantTree(chapter_id, finalTree);
 
     const valid = validateTree(flat);
     if (!valid.ok) {
@@ -238,21 +481,19 @@ You MUST build complete ICAI Topic → Subtopic → Concept hierarchy.
       );
     }
 
-    /* ------------------------------------------------------
-       9️⃣ Mode: preview | overwrite | append
-    ------------------------------------------------------ */
     if (mode === "preview") {
       return NextResponse.json({
+        success: true,
         mode,
         chapter_id,
         nodes: flat.length,
-        tree,
+        outline: outlineForLargeChapter,
+        conceptBlocksCount: conceptBlocks.length,
+        tree: finalTree,
       });
     }
 
-    if (mode === "overwrite") {
-      await supabase.from("chapter_tree").delete().eq("chapter_id", chapter_id);
-    }
+    await supabase.from("chapter_tree").delete().eq("chapter_id", chapter_id);
 
     await supabase.from("chapter_tree").insert(
       flat.map((n) => ({
@@ -269,18 +510,17 @@ You MUST build complete ICAI Topic → Subtopic → Concept hierarchy.
       }))
     );
 
-    /* ------------------------------------------------------
-       🔟 Done
-    ------------------------------------------------------ */
     const duration = ((Date.now() - started) / 1000).toFixed(1);
 
     return NextResponse.json({
       success: true,
       chapter_id,
       nodes: flat.length,
+      mode: "auto-hybrid",
       duration_seconds: duration,
+      totalChunks: chunkTexts.length,
+      conceptBlocks: conceptBlocks.length,
     });
-
   } catch (err: any) {
     console.error("💥 /chapter-tree/generate ERROR:", err);
     return NextResponse.json({ error: err.message }, { status: 500 });

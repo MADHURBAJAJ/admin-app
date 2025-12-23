@@ -7,22 +7,12 @@ export default async function TreePage(props: {
     chapter_name?: string;
     subject_id?: string;
     subjectId?: string;
+    paper_id?: string;
   }>;
 }) {
   const searchParams = await props.searchParams;
 
-  // 🔥 DEBUG LOGS
-  console.log("TREE PAGE PARAMS:", searchParams);
-  console.log("subject_id:", searchParams.subject_id);
-  console.log("subjectId:", searchParams.subjectId);
-
   const chapterId = searchParams.chapter_id;
-
-  // FIX: Always return string or undefined (never null)
-  const subjectId =
-    searchParams.subject_id ??
-    searchParams.subjectId ??
-    undefined;
 
   if (!chapterId) {
     return (
@@ -32,33 +22,62 @@ export default async function TreePage(props: {
     );
   }
 
-  let chapterName = searchParams.chapter_name;
+  let subjectId =
+    searchParams.subject_id ??
+    searchParams.subjectId ??
+    undefined;
 
-  if (!chapterName) {
+  let chapterName = searchParams.chapter_name ?? undefined;
+  let paperId = searchParams.paper_id ?? undefined;
+
+  // 🔥 FALLBACK RESOLUTION
+  if (!subjectId || !chapterName || !paperId) {
     const { data, error } = await supabase
       .from("chapters")
-      .select("chapter_name")
+      .select(`
+        chapter_name,
+        subject_id,
+        subjects (
+          id,
+          paper_id
+        )
+      `)
       .eq("id", chapterId)
       .single();
 
-    if (error) {
-      console.error("Error loading chapter:", error);
+    if (error || !data) {
+      console.error("Error resolving chapter context:", error);
       return (
         <div className="p-6 text-center text-red-600 font-semibold">
-          Error loading chapter.
+          Error resolving chapter context.
         </div>
       );
     }
 
-    chapterName = data?.chapter_name ?? undefined;
+    chapterName = chapterName ?? data.chapter_name;
+    subjectId = subjectId ?? data.subject_id ?? undefined;
+    paperId =
+  paperId ??
+  data.subjects?.[0]?.paper_id ??
+  undefined;
+
   }
+
+  console.log("TREE CONTEXT RESOLVED", {
+  chapterId,
+  chapterName,
+  subjectId,
+  paperId,
+});
+
 
   return (
     <div className="p-4">
       <TreeEditor
         chapterId={chapterId}
         chapterName={chapterName}
-        subjectId={subjectId} // TS SAFE
+        subjectId={subjectId}
+        paperId={paperId}   // 👈 IMPORTANT for breadcrumb fallback
       />
     </div>
   );

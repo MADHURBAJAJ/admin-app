@@ -1,646 +1,595 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "@/lib/supabaseClient";
-
 import { Button } from "@/components/ui/button";
-import { Textarea } from "@/components/ui/textarea";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogFooter,
-} from "@/components/ui/dialog";
-import { Label } from "@/components/ui/label";
-import { Loader2, Pencil, ChevronDown, Wand2 } from "lucide-react";
+import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { Label } from "@/components/ui/label";
+import { Loader2, Save, Trash2, ChevronDown, ChevronUp } from "lucide-react";
 import { toast } from "sonner";
 
-type QuestionSubpart = {
-  label: string;
-  text: string;
-  marks: number | null;
-};
+// Safe JSON parser for fetch responses — logs HTML responses to help debug Unexpected token '<'
+async function parseJsonSafe(res: Response) {
+  const text = await res.text();
+  const contentType = res.headers.get("content-type") || "";
 
-type Question = {
-  id?: string;
-  question_number: string;
-  question_order: number;
+  // If server replied with JSON content-type, try parsing directly
+  if (contentType.includes("application/json")) {
+    try {
+      return JSON.parse(text);
+    } catch (err) {
+      console.error("Failed to parse JSON response despite content-type; body:", text);
+      throw err;
+    }
+  }
+
+  // Not JSON — log body for debugging and throw a helpful error
+  console.error("Non-JSON response received (status=" + res.status + "):\n", text);
+  throw new SyntaxError(`Expected JSON but received content-type='${contentType}' status=${res.status}`);
+}
+
+type SavedQuestion = {
+  id: string;
+  question_number: string | null;
+  question_order: number | null;
+  raw_chunk: string | null;
   question_text: string;
+  line_range: string | null; // Supabase returns range as string
   marks: number | null;
   section: string | null;
   difficulty_level: string | null;
-  subparts: QuestionSubpart[];
 };
 
 type SplitTabProps = {
-  paperId: string;
-  initialRawText?: string;
+  paperId: string; // pyp_papers.id
 };
 
-export default function SplitTab({ paperId, initialRawText }: SplitTabProps) {
-  const [rawText, setRawText] = useState(initialRawText || "");
-  const [loading, setLoading] = useState(false); // for split API
-  const [loadingPaper, setLoadingPaper] = useState(false); // for loading OCR
-  const [loadingQuestions, setLoadingQuestions] = useState(false); // for loading existing questions
-  const [saving, setSaving] = useState(false); // for saving to DB
+type LastSavedInfo = {
+  id: string;
+  question_number?: string;
+  line_range?: string;
+  question_order?: number | null;
+};
 
-  const [questions, setQuestions] = useState<Question[]>([]);
-  const [editModal, setEditModal] = useState(false);
-  const [editableQuestion, setEditableQuestion] = useState<Question | null>(
-    null
-  );
-  const [openQuestionOrder, setOpenQuestionOrder] = useState<number | null>(
-    null
-  );
+function previewTwoLines(text: string) {
+  const lines = (text || "").split("\n").filter((x) => x.trim().length > 0);
+  return lines.slice(0, 2).join(" ").slice(0, 140);
+}
+
+export default function SplitTabManual({ paperId }: SplitTabProps) {
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+
+  const [pdfUrl, setPdfUrl] = useState<string | null>(null);
+  const [reconstructedText, setReconstructedText] = useState<string>("");
+
+  const [saved, setSaved] = useState<SavedQuestion[]>([]);
+
+  // Range selection (1-based for UI)
+  const [startLine, setStartLine] = useState<number | null>(null);
+  const [endLine, setEndLine] = useState<number | null>(null);
+
+  const [questionNumber, setQuestionNumber] = useState<string>("");
+  const [marks, setMarks] = useState<string>("");
+
+  const [openQuestionId, setOpenQuestionId] = useState<string | null>(null);
+  const [lastSaved, setLastSaved] = useState<LastSavedInfo | null>(null);
+  const [savedCollapsed, setSavedCollapsed] = useState(false);
+  const savedRefs = useRef<Record<string, HTMLDivElement | null>>({});
+  const [highlightId, setHighlightId] = useState<string | null>(null);
+
+  // strict-mode safe fetch
+  const reqId = useRef(0);
+
+  const lines = useMemo(() => reconstructedText.split("\n"), [reconstructedText]);
+  const maxLine = lines.length;
+
+  const normalizedRange = useMemo(() => {
+    if (!startLine || !endLine) return null;
+    const a = Math.min(startLine, endLine);
+    const b = Math.max(startLine, endLine);
+    return { from: a, to: b };
+  }, [startLine, endLine]);
+
+  const selectedText = useMemo(() => {
+    if (!normalizedRange) return "";
+    const { from, to } = normalizedRange;
+    return lines.slice(from - 1, to).join("\n");
+  }, [normalizedRange, lines]);
 
   // ---------------------------------------------------------
-  // LOAD OCR TEXT FROM pyp_papers WHEN paperId CHANGES
+  // LOAD PAPER: reconstructed_text + pdf url
   // ---------------------------------------------------------
   useEffect(() => {
-    const fetchPaper = async () => {
-      if (!paperId) return;
-
-      // If initialRawText already provided, don't override it
-      if (initialRawText && initialRawText.trim().length > 0) return;
+    const run = async () => {
+      const current = ++reqId.current;
+      setLoading(true);
 
       try {
-        setLoadingPaper(true);
-
         const { data, error } = await supabase
           .from("pyp_papers")
-          .select("raw_text")
+          .select("id, storage_path, reconstructed_text, reconstructed_status")
           .eq("id", paperId)
           .single();
 
+        if (current !== reqId.current) return;
+
         if (error) {
-          console.error("Failed to load OCR text:", error.message);
-          toast.error("Failed to load OCR text for this paper");
+          toast.error("Failed to load paper");
+          console.error(error);
           return;
         }
 
-        if (data?.raw_text) {
-          setRawText(data.raw_text);
-        } else {
-          setRawText("");
+        const publicPdf =
+          data?.storage_path
+            ? `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/pyp-raw-pdfs/${data.storage_path}`
+            : null;
+
+        setPdfUrl(publicPdf);
+        setReconstructedText(data?.reconstructed_text ?? "");
+
+        if (!data?.reconstructed_text || (data.reconstructed_text ?? "").length < 20) {
+          toast.error("No reconstructed text found. Run reconstruction first.");
         }
-      } catch (err) {
-        console.error("Unexpected error loading paper:", err);
-        toast.error("Error while loading paper OCR text");
       } finally {
-        setLoadingPaper(false);
+        setLoading(false);
       }
     };
 
-    fetchPaper();
-  }, [paperId, initialRawText]);
-
-  // ---------------------------------------------------------
-  // LOAD EXISTING QUESTIONS FROM pyp_questions (IF ANY)
-  // ---------------------------------------------------------
-  useEffect(() => {
-    const fetchExistingQuestions = async () => {
-      if (!paperId) return;
-
-      try {
-        setLoadingQuestions(true);
-
-        const { data, error } = await supabase
-          .from("pyp_questions")
-          .select(
-            "id, question_number, question_order, question_text, marks, section, difficulty_level, subparts"
-          )
-          .eq("pyp_paper_id", paperId)
-          .order("question_order", { ascending: true });
-
-        if (error) {
-          console.error("Failed to load existing questions:", error.message);
-          return;
-        }
-
-        if (data && data.length > 0) {
-          const mapped: Question[] = data.map((row: any) => ({
-            id: row.id,
-            question_number: row.question_number,
-            question_order: row.question_order,
-            question_text: row.question_text,
-            marks: row.marks,
-            section: row.section,
-            difficulty_level: row.difficulty_level,
-            subparts: Array.isArray(row.subparts) ? row.subparts : [],
-          }));
-
-          setQuestions(mapped);
-          toast.success(`Loaded ${mapped.length} existing questions`);
-        } else {
-          setQuestions([]);
-        }
-      } catch (err) {
-        console.error("Unexpected error loading questions:", err);
-      } finally {
-        setLoadingQuestions(false);
-      }
-    };
-
-    fetchExistingQuestions();
+    if (paperId) run();
   }, [paperId]);
 
   // ---------------------------------------------------------
-  // AUTO SPLIT API CALL
+  // LOAD SAVED QUESTIONS
   // ---------------------------------------------------------
-  const handleSplit = async () => {
-  if (!rawText.trim()) {
-    toast.error("Please paste OCR text first");
-    return;
-  }
+  const loadSaved = async () => {
+    const { data, error } = await supabase
+      .from("pyp_questions")
+      .select("id, question_number, question_order, raw_chunk, question_text, line_range, marks, section, difficulty_level")
+      .eq("pyp_paper_id", paperId)
+      .order("question_order", { ascending: true });
 
-  setLoading(true);
+    if (error) {
+      console.error(error);
+      toast.error("Failed to load saved questions");
+      return;
+    }
+    setSaved((data as any) || []);
+  };
 
-  try {
-    const res = await fetch("/api/pyp/split", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        paper_id: paperId,
-        raw_text: rawText,
-      }),
-    });
+  useEffect(() => {
+    if (!paperId) return;
+    loadSaved();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [paperId]);
 
-    const data = await res.json();
-
-    if (!res.ok) {
-      toast.error(data.error || "Split failed");
-      setLoading(false);
+  // ---------------------------------------------------------
+  // OFFSET-SAFE SELECTION (click / shift-click)
+  // ---------------------------------------------------------
+  const handleLineClick = (lineNo: number, shiftKey: boolean) => {
+    // First click sets start; shift-click sets end.
+    if (startLine == null || (startLine != null && endLine != null && !shiftKey)) {
+      setStartLine(lineNo);
+      setEndLine(null);
       return;
     }
 
-    // -----------------------------------------
-    // 🔥 FLATTEN SUBPARTS INTO INDIVIDUAL QUESTIONS
-    // -----------------------------------------
-    const flattened: Question[] = [];
+    if (shiftKey && startLine != null) {
+      setEndLine(lineNo);
+      return;
+    }
 
-    (data.questions || []).forEach((q: any, idx: number) => {
-      // If no subparts → treat as a main question
-      if (!q.subparts || q.subparts.length === 0) {
-        flattened.push({
-          id: q.id,
-          question_number: q.question_number,
-          question_order: flattened.length + 1,
-          question_text: q.question_text,
-          marks: q.marks ?? null,
-          section: q.section ?? null,
-          difficulty_level: q.difficulty_level ?? null,
-          subparts: [],
-        });
-      } else {
-        // For each subpart, create a SEPARATE question
-        q.subparts.forEach((sp: any) => {
-          flattened.push({
-            id: crypto.randomUUID(),
-            question_number: `${q.question_number}${sp.label}`, // e.g., "1a"
-            question_order: flattened.length + 1,
-            question_text: sp.text,
-            marks: sp.marks ?? null,
-            section: q.section ?? null,
-            difficulty_level: q.difficulty_level ?? null,
-            subparts: [], // NO nested subparts anymore
-          });
+    // normal click toggles end if start exists
+    if (startLine != null && endLine == null) {
+      setEndLine(lineNo);
+    }
+  };
+
+  const clearSelection = () => {
+    setStartLine(null);
+    setEndLine(null);
+  };
+
+  // ---------------------------------------------------------
+  // SAVE RANGE AS QUESTION
+  // ---------------------------------------------------------
+  const saveRange = async () => {
+    if (!paperId) return toast.error("Missing paperId");
+    if (!questionNumber.trim()) return toast.error("Enter question number (e.g. 5(a))");
+    if (!normalizedRange) return toast.error("Select start and end lines");
+
+    const { from, to } = normalizedRange;
+
+    setSaving(true);
+    try {
+      const res = await fetch("/api/pyp/create-from-range", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          pyp_paper_id: paperId,
+          question_number: questionNumber.trim(),
+          start_line: from,
+          end_line: to,
+          marks: marks.trim() ? Number(marks) : null,
+        }),
+      });
+
+      const json = await (async () => {
+        try {
+          return await parseJsonSafe(res);
+        } catch (err) {
+          // If parsing fails, attempt to read text to provide more context in logs
+          try {
+            const txt = await res.text();
+            console.error("SaveRange non-JSON response:", txt);
+          } catch (e) {
+            /* ignore */
+          }
+          throw err;
+        }
+      })();
+
+      if (!res.ok) {
+        toast.error(json.error || "Save failed");
+        return;
+      }
+
+      // The /api/pyp/create-from-range returns { success: true, question }
+      const savedRow = json?.question ?? json?.data ?? null;
+
+      toast.success(`Saved ${questionNumber.trim()} (${from}–${to})`);
+      setQuestionNumber("");
+      setMarks("");
+      clearSelection();
+
+      if (savedRow && savedRow.id) {
+        setLastSaved({
+          id: savedRow.id,
+          question_number: savedRow.question_number,
+          line_range: savedRow.line_range ?? `${from}-${to}`,
+          question_order: savedRow.question_order ?? null,
         });
       }
-    });
 
-    // Update UI
-    setQuestions(flattened);
-    toast.success(`Extracted ${flattened.length} questions`);
-  } catch (err) {
-    console.error(err);
-    toast.error("Unexpected error occurred while splitting");
-  }
+      await loadSaved();
 
-  setLoading(false);
-};
-
-
-  // ---------------------------------------------------------
-  // SAVE ALL QUESTIONS TO SUPABASE
-  // ---------------------------------------------------------
-  const handleSaveToDatabase = async () => {
-  if (!paperId) {
-    toast.error("Missing paper id");
-    return;
-  }
-  if (questions.length === 0) {
-    toast.error("No questions to save");
-    return;
-  }
-
-  setSaving(true);
-
-  try {
-    const res = await fetch("/api/pyp/split/save", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        paper_id: paperId,
-        questions, // already flattened
-      }),
-    });
-
-    const data = await res.json();
-
-    if (!res.ok) {
-      toast.error(data.error || "Save failed");
+      // Auto-open and highlight the saved item, then scroll into view
+      try {
+        const id = savedRow?.id;
+        if (id) {
+          setOpenQuestionId(id);
+          setHighlightId(id);
+          // allow DOM to render
+          setTimeout(() => {
+            const el = savedRefs.current[id];
+            if (el) {
+              el.scrollIntoView({ behavior: "smooth", block: "center" });
+            }
+          }, 100);
+          // remove highlight after 3s
+          setTimeout(() => setHighlightId(null), 3000);
+        }
+      } catch (e) {
+        console.error("Failed to scroll to saved item:", e);
+      }
+    } catch (e) {
+      console.error(e);
+      toast.error("Unexpected error");
+    } finally {
       setSaving(false);
-      return;
     }
-
-    toast.success(`Saved ${data.total} questions successfully!`);
-  } catch (err) {
-    console.error(err);
-    toast.error("Unexpected error during save");
-  }
-
-  setSaving(false);
-};
-
-
-
-  // ---------------------------------------------------------
-  // OPEN EDIT MODAL
-  // ---------------------------------------------------------
-  const openEdit = (q: Question) => {
-    setEditableQuestion(q);
-    setEditModal(true);
   };
 
   // ---------------------------------------------------------
-  // SAVE EDITS LOCALLY
+  // DELETE QUESTION
   // ---------------------------------------------------------
-  const saveEdits = () => {
-    if (!editableQuestion) return;
-
-    setQuestions((prev) =>
-      prev.map((q) =>
-        q.question_order === editableQuestion.question_order
-          ? editableQuestion
-          : q
-      )
-    );
-
-    toast.success("Edits applied locally");
-    setEditModal(false);
-  };
-
-  // ---------------------------------------------------------
-  // AI IMPROVE STUBS (READY TO HOOK TO API)
-  // ---------------------------------------------------------
-  const handleAIImproveQuestion = async () => {
-    if (!editableQuestion) return;
-    toast.info("AI Improve Question: hook this to an /api endpoint later.");
-    const res = await fetch("/api/pyp/split/improve", {
-  method: "POST",
-  headers: { "Content-Type": "application/json" },
-  body: JSON.stringify({
-    mode: "question",
-    text: editableQuestion.question_text,
-  }),
-});
-
-const data = await res.json();
-editableQuestion.question_text = data.improved_text;
-setEditableQuestion({ ...editableQuestion });
-
-  };
-
-  const handleAIImproveSubpart = async (index: number) => {
-    if (!editableQuestion) return;
-    toast.info("AI Improve Subpart: hook this to an /api endpoint later.");
-    const res = await fetch("/api/pyp/split/improve", {
-  method: "POST",
-  headers: { "Content-Type": "application/json" },
-  body: JSON.stringify({
-    mode: "subpart",
-    text: editableQuestion.subparts[index].text,
-  }),
-});
-
-const data = await res.json();
-editableQuestion.subparts[index].text = data.improved_text;
-setEditableQuestion({ ...editableQuestion });
-
+  const deleteQuestion = async (id: string) => {
+    setDeletingId(id);
+    try {
+      const { error } = await supabase.from("pyp_questions").delete().eq("id", id);
+      if (error) {
+        toast.error(error.message);
+        return;
+      }
+      toast.success("Deleted");
+      if (openQuestionId === id) setOpenQuestionId(null);
+      await loadSaved();
+    } finally {
+      setDeletingId(null);
+    }
   };
 
   // ---------------------------------------------------------
   // UI
   // ---------------------------------------------------------
+  if (loading) {
+    return (
+      <div className="p-6">
+        <div className="flex items-center gap-2 text-sm text-muted-foreground">
+          <Loader2 className="h-4 w-4 animate-spin" /> Loading…
+        </div>
+      </div>
+    );
+  }
+
   return (
-    <div className="space-y-4">
-      {/* RAW TEXT INPUT */}
-      <div>
-        <Label>Extracted OCR Text</Label>
-        <Textarea
-          className="min-h-[250px] mt-2"
-          value={rawText}
-          onChange={(e) => setRawText(e.target.value)}
-          placeholder={
-            loadingPaper
-              ? "Loading OCR text for this paper..."
-              : "Paste or edit the extracted OCR text..."
-          }
-        />
-        {loadingPaper && (
-          <p className="mt-1 text-xs text-muted-foreground">
-            Loading OCR text from database...
-          </p>
+    <div className="h-[78vh] grid grid-cols-12 gap-3">
+      {/* LEFT: PDF */}
+      <div className="col-span-4 border rounded-md overflow-hidden bg-white">
+        <div className="px-3 py-2 border-b flex items-center justify-between">
+          <div className="font-medium text-sm">PDF</div>
+          {!pdfUrl && <div className="text-xs text-muted-foreground">No PDF</div>}
+        </div>
+        {pdfUrl ? (
+          <iframe src={pdfUrl} className="w-full h-full" />
+        ) : (
+          <div className="p-3 text-xs text-muted-foreground">No PDF URL found.</div>
         )}
       </div>
 
-      {/* ACTIONS */}
-      <div className="flex items-center gap-3">
-        <Button onClick={handleSplit} disabled={loading}>
-          {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-          Auto Split Questions
-        </Button>
+  {/* MIDDLE: RECONSTRUCTED + RANGE SELECT */}
+  <div className="col-span-5 border rounded-md bg-white flex flex-col overflow-hidden h-full">
+        <div className="px-3 py-2 border-b">
+          <div className="flex items-center justify-between">
+            <div className="font-medium text-sm">Reconstructed Paper</div>
+            <div className="text-xs text-muted-foreground">
+              Lines: {maxLine || 0}
+            </div>
+          </div>
 
-        {questions.length > 0 && (
-          <Button
-            variant="outline"
-            onClick={handleSaveToDatabase}
-            disabled={saving}
-          >
-            {saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-            Save All to Database
-          </Button>
-        )}
-      </div>
+          {/* Selection Controls */}
+          <div className="mt-2 grid grid-cols-12 gap-2 items-end">
+            <div className="col-span-3">
+              <Label className="text-xs">Start</Label>
+              <Input
+                value={startLine ?? ""}
+                onChange={(e) => setStartLine(e.target.value ? Number(e.target.value) : null)}
+                placeholder="e.g. 120"
+              />
+            </div>
 
-      {/* QUESTIONS DROPDOWN LIST */}
-      {(questions.length > 0 || loadingQuestions) && (
-        <ScrollArea className="h-[480px] border rounded-md mt-4 p-4 bg-white">
-          {loadingQuestions && questions.length === 0 ? (
-            <p className="text-xs text-muted-foreground">
-              Loading existing questions...
-            </p>
-          ) : (
-            <div className="space-y-2">
-              {questions.map((q) => {
-                const isOpen = openQuestionOrder === q.question_order;
-                return (
-                  <div
-                    key={q.question_order}
-                    className="border rounded-lg overflow-hidden shadow-sm"
-                  >
-                    {/* HEADER (CLICK TO TOGGLE) */}
-                    <button
-                      type="button"
-                      className="w-full flex items-center justify-between px-3 py-2 bg-muted/60 hover:bg-muted transition"
-                      onClick={() =>
-                        setOpenQuestionOrder(
-                          isOpen ? null : q.question_order
-                        )
-                      }
-                    >
-                      <div className="text-left">
-                        <div className="font-semibold">
-                          Q{q.question_number}{" "}
-                          {q.marks != null && (
-                            <span className="text-xs text-muted-foreground">
-                              · {q.marks} marks
-                            </span>
-                          )}
-                        </div>
-                        <div className="text-xs text-muted-foreground line-clamp-1">
-                          {q.question_text}
-                        </div>
-                      </div>
+            <div className="col-span-3">
+              <Label className="text-xs">End</Label>
+              <Input
+                value={endLine ?? ""}
+                onChange={(e) => setEndLine(e.target.value ? Number(e.target.value) : null)}
+                placeholder="e.g. 170"
+              />
+            </div>
 
-                      <ChevronDown
-                        className={`h-4 w-4 transition-transform ${
-                          isOpen ? "rotate-180" : ""
-                        }`}
-                      />
-                    </button>
+            <div className="col-span-3">
+              <Label className="text-xs">Question No.</Label>
+              <Input
+                value={questionNumber}
+                onChange={(e) => setQuestionNumber(e.target.value)}
+                placeholder="5(a)"
+              />
+            </div>
 
-                    {/* BODY (EXPANDED) */}
-                    {isOpen && (
-                      <div className="px-4 py-3 text-sm space-y-2 bg-white">
-                        <div>
-                          <Label className="text-xs text-muted-foreground">
-                            Full Question
-                          </Label>
-                          <p className="mt-1 whitespace-pre-line leading-relaxed">
-                            {q.question_text}
-                          </p>
-                        </div>
+            <div className="col-span-3">
+              <Label className="text-xs">Marks</Label>
+              <Input
+                value={marks}
+                onChange={(e) => setMarks(e.target.value)}
+                placeholder="10"
+              />
+            </div>
 
-                        <div className="flex flex-wrap gap-4 text-xs text-muted-foreground mt-1">
-                          <span>
-                            Marks:{" "}
-                            <span className="font-medium">
-                              {q.marks ?? "-"}
-                            </span>
-                          </span>
-                          <span>
-                            Section:{" "}
-                            <span className="font-medium">
-                              {q.section ?? "-"}
-                            </span>
-                          </span>
-                          <span>
-                            Difficulty:{" "}
-                            <span className="font-medium">
-                              {q.difficulty_level ?? "-"}
-                            </span>
-                          </span>
-                        </div>
+            <div className="col-span-12 flex gap-2 mt-2">
+              <Button onClick={saveRange} disabled={saving || !normalizedRange || !questionNumber.trim()}>
+                {saving ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <Save className="h-4 w-4 mr-2" />}
+                Save Selected Range
+              </Button>
+              <Button variant="outline" onClick={clearSelection}>
+                Clear Selection
+              </Button>
+            </div>
 
-                        <div>
-                          <Label className="text-xs text-muted-foreground">
-                            Subparts
-                          </Label>
-                          {q.subparts.length > 0 ? (
-                            <ul className="mt-1 space-y-1">
-                              {q.subparts.map((s, idx) => (
-                                <li key={idx} className="text-sm">
-                                  <span className="font-semibold">
-                                    {s.label})
-                                  </span>{" "}
-                                  {s.text}{" "}
-                                  {s.marks != null && (
-                                    <span className="text-xs text-muted-foreground">
-                                      ({s.marks} marks)
-                                    </span>
-                                  )}
-                                </li>
-                              ))}
-                            </ul>
-                          ) : (
-                            <p className="mt-1 text-xs text-muted-foreground">
-                              No subparts.
-                            </p>
-                          )}
-                        </div>
-
-                        <div className="pt-2">
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            onClick={() => openEdit(q)}
-                          >
-                            <Pencil className="w-4 h-4 mr-2" />
-                            Edit
-                          </Button>
-                        </div>
-                      </div>
+            {/* Small UI: last saved quick info */}
+            {lastSaved && (
+              <div className="col-span-12 mt-2">
+                <div className="p-2 rounded bg-green-50 border border-green-100 flex items-center justify-between">
+                  <div className="text-sm">
+                    Saved: <span className="font-medium">{lastSaved.question_number}</span>
+                    {lastSaved.line_range && (
+                      <span className="text-xs text-muted-foreground"> — {lastSaved.line_range}</span>
                     )}
                   </div>
-                );
-              })}
-            </div>
-          )}
-        </ScrollArea>
-      )}
-
-      {/* EDIT MODAL */}
-      <Dialog open={editModal} onOpenChange={setEditModal}>
-        <DialogContent className="max-w-2xl">
-          <DialogHeader>
-            <DialogTitle>Edit Question</DialogTitle>
-          </DialogHeader>
-
-          {editableQuestion && (
-            <ScrollArea className="max-h-[60vh] pr-2">
-              <div className="space-y-4 py-2">
-                {/* QUESTION TEXT + AI IMPROVE */}
-                <div className="space-y-2">
-                  <div className="flex items-center justify-between">
-                    <Label>Question Text</Label>
+                  <div className="flex items-center gap-2">
                     <Button
                       size="sm"
                       variant="outline"
-                      type="button"
-                      onClick={handleAIImproveQuestion}
-                    >
-                      <Wand2 className="w-3 h-3 mr-1" />
-                      AI Improve
-                    </Button>
-                  </div>
-                  <Textarea
-                    className="min-h-[150px]"
-                    value={editableQuestion.question_text}
-                    onChange={(e) =>
-                      setEditableQuestion({
-                        ...editableQuestion,
-                        question_text: e.target.value,
-                      })
-                    }
-                  />
-                </div>
-
-                {/* MARKS */}
-                <div className="flex flex-col">
-                  <Label>Marks</Label>
-                  <input
-                    type="number"
-                    className="border p-2 rounded-md w-24"
-                    value={editableQuestion.marks ?? ""}
-                    onChange={(e) =>
-                      setEditableQuestion({
-                        ...editableQuestion,
-                        marks: e.target.value ? Number(e.target.value) : null,
-                      })
-                    }
-                  />
-                </div>
-
-                {/* SUBPARTS */}
-                <div className="space-y-2">
-                  <Label>Subparts</Label>
-                  <div className="space-y-3 mt-2">
-                    {editableQuestion.subparts.map((s, i) => (
-                      <div key={i} className="border p-2 rounded-md space-y-2">
-                        <div className="flex items-center justify-between">
-                          <Label className="font-medium">
-                            {s.label})
-                          </Label>
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            type="button"
-                            onClick={() => handleAIImproveSubpart(i)}
-                          >
-                            <Wand2 className="w-3 h-3 mr-1" />
-                            AI Improve
-                          </Button>
-                        </div>
-
-                        <Textarea
-                          className="min-h-20"
-                          value={s.text}
-                          onChange={(e) => {
-                            const updated = [...editableQuestion.subparts];
-                            updated[i].text = e.target.value;
-                            setEditableQuestion({
-                              ...editableQuestion,
-                              subparts: updated,
-                            });
-                          }}
-                        />
-
-                        <div className="mt-2 flex items-center gap-2">
-                          <Label className="text-xs">Marks</Label>
-
-                          <input
-                            type="number"
-                            className="border p-1 rounded-md w-20"
-                            value={s.marks ?? ""}
-                            onChange={(e) => {
-                              const updated = [...editableQuestion.subparts];
-                              updated[i].marks = e.target.value
-                                ? Number(e.target.value)
-                                : null;
-                              setEditableQuestion({
-                                ...editableQuestion,
-                                subparts: updated,
-                              });
-                            }}
-                          />
-                        </div>
-                      </div>
-                    ))}
-
-                    {/* ADD SUBPART */}
-                    <Button
-                      size="sm"
-                      variant="secondary"
-                      type="button"
-                      onClick={() => {
-                        const newLabel = String.fromCharCode(
-                          97 + editableQuestion.subparts.length
-                        ); // a, b, c, ...
-                        setEditableQuestion({
-                          ...editableQuestion,
-                          subparts: [
-                            ...editableQuestion.subparts,
-                            { label: newLabel, text: "", marks: null },
-                          ],
-                        });
+                      onClick={async () => {
+                        try {
+                          await loadSaved();
+                          const id = lastSaved.id;
+                          setOpenQuestionId(id);
+                          setHighlightId(id);
+                          setTimeout(() => {
+                            const el = savedRefs.current[id];
+                            if (el) el.scrollIntoView({ behavior: "smooth", block: "center" });
+                          }, 100);
+                          setTimeout(() => setHighlightId(null), 3000);
+                        } catch (e) {
+                          console.error("Failed to view saved question:", e);
+                        }
                       }}
                     >
-                      Add Subpart
+                      View
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => setLastSaved(null)}
+                    >
+                      Dismiss
                     </Button>
                   </div>
                 </div>
               </div>
-            </ScrollArea>
-          )}
+            )}
 
-          <DialogFooter>
-            <Button onClick={saveEdits}>Save</Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+            {normalizedRange && (
+              <div className="col-span-12 text-xs text-muted-foreground">
+                Selected: <span className="font-medium">{normalizedRange.from}</span> →{" "}
+                <span className="font-medium">{normalizedRange.to}</span>
+                {"  "} (Tip: click a line to set start, shift+click to set end)
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Line list */}
+        <ScrollArea className="flex-1 h-full">
+          <div className="font-mono text-[12px] min-h-full">
+            {lines.map((line, idx) => {
+              const lineNo = idx + 1;
+
+              const inRange =
+                normalizedRange &&
+                lineNo >= normalizedRange.from &&
+                lineNo <= normalizedRange.to;
+
+              const isStart = startLine === lineNo;
+              const isEnd = endLine === lineNo;
+
+              return (
+                <div
+                  key={lineNo}
+                  className={[
+                    "grid grid-cols-[64px_1fr] gap-2 px-3 py-1 cursor-pointer select-none",
+                    inRange ? "bg-yellow-50" : "",
+                    isStart ? "outline outline-blue-500" : "",
+                    isEnd ? "outline outline-green-500" : "",
+                    "hover:bg-muted/40",
+                  ].join(" ")}
+                  onClick={(e) => handleLineClick(lineNo, e.shiftKey)}
+                >
+                  <div className="text-muted-foreground text-right pr-2">
+                    {lineNo}
+                  </div>
+                  <div className="whitespace-pre-wrap wrap-break-word">
+                    {line.length ? line : " "}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </ScrollArea>
+
+        {/* Selected preview */}
+        <div className="border-t p-3">
+          <div className="text-xs font-medium mb-1">Selected Preview (verbatim)</div>
+          <pre className="text-xs whitespace-pre-wrap leading-relaxed max-h-[140px] overflow-auto bg-muted/30 p-2 rounded">
+            {selectedText || "No selection yet."}
+          </pre>
+        </div>
+      </div>
+
+  {/* RIGHT: SAVED QUESTIONS */}
+  <div className="col-span-3 border rounded-md bg-white flex flex-col overflow-hidden h-full">
+        <div className="px-3 py-2 border-b flex items-center justify-between">
+          <div className="font-medium text-sm">Saved Questions</div>
+          <div className="flex items-center gap-2">
+            <Button variant="outline" size="sm" onClick={loadSaved}>
+              Refresh
+            </Button>
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => setSavedCollapsed((s) => !s)}
+            >
+              {savedCollapsed ? (
+                <ChevronUp className="h-4 w-4" />
+              ) : (
+                <ChevronDown className="h-4 w-4" />
+              )}
+            </Button>
+          </div>
+        </div>
+
+        {savedCollapsed ? (
+          <div className="p-3 text-xs text-muted-foreground">
+            Saved Questions: {saved.length} (collapsed)
+          </div>
+        ) : (
+          <ScrollArea className="flex-1 h-full">
+          <div className="p-2 space-y-2">
+            {saved.length === 0 ? (
+              <div className="text-xs text-muted-foreground p-2">
+                No questions saved yet.
+              </div>
+            ) : (
+              saved.map((q) => {
+                const display = (q.raw_chunk ?? q.question_text ?? "").toString();
+                const isOpen = openQuestionId === q.id;
+
+                return (
+                    <div
+                      key={q.id}
+                      ref={(el) => {
+                        // callback ref must return void — store element in map for scrolling
+                        savedRefs.current[q.id] = el;
+                      }}
+                      className={[
+                        "border rounded-md overflow-hidden",
+                        q.id === highlightId ? "ring-2 ring-green-300 animate-pulse" : "",
+                      ].join(" ")}
+                    >
+                    <button
+                      type="button"
+                      className="w-full text-left px-3 py-2 hover:bg-muted/40"
+                      onClick={() => setOpenQuestionId(isOpen ? null : q.id)}
+                    >
+                      <div className="flex items-center justify-between">
+                        <div className="font-semibold text-sm">
+                          {q.question_number || "?"}
+                        </div>
+                        <div className="text-xs text-muted-foreground">
+                          #{q.question_order ?? "-"}
+                        </div>
+                      </div>
+                        <div className="text-xs text-muted-foreground mt-1 line-clamp-2">
+                          {previewTwoLines(display)}
+                        </div>
+                      {q.line_range && (
+                        <div className="text-[11px] text-muted-foreground mt-1">
+                          Range: {q.line_range}
+                        </div>
+                      )}
+                    </button>
+
+                    {isOpen && (
+                      <div className="px-3 pb-3 space-y-2">
+                        <pre className="text-xs whitespace-pre-wrap leading-relaxed bg-muted/30 p-2 rounded">
+                          {display}
+                        </pre>
+
+                        <Button
+                          variant="destructive"
+                          size="sm"
+                          onClick={() => deleteQuestion(q.id)}
+                          disabled={deletingId === q.id}
+                        >
+                          {deletingId === q.id ? (
+                            <Loader2 className="h-4 w-4 animate-spin mr-2" />
+                          ) : (
+                            <Trash2 className="h-4 w-4 mr-2" />
+                          )}
+                          Delete
+                        </Button>
+                      </div>
+                    )}
+                  </div>
+                );
+              })
+            )}
+          </div>
+        </ScrollArea>
+        )}
+      </div>
     </div>
   );
 }

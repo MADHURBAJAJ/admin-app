@@ -10,7 +10,9 @@ export function useChapters() {
   /* --------------------------
       SAFE PARAM READER
   ---------------------------*/
-  const safe = (v: string | null) => v ?? null;
+  const safe = (v: string | null) =>
+  v && v !== "undefined" && v !== "null" ? v : null;
+
 
   const courseId = safe(searchParams.get("course_id"));
   const levelId = safe(searchParams.get("level_id"));
@@ -40,49 +42,53 @@ export function useChapters() {
       FETCH SUBJECT NAME OR PAPER NAME
   ---------------------------*/
   const fetchParentName = async () => {
-    if (mode === "subject" && subjectId) {
-      const { data } = await supabase
-        .from("subjects")
-        .select("subject_name")
-        .eq("id", subjectId)
-        .single();
+  if (mode === "subject" && subjectId) {
+    const { data } = await supabase
+      .from("subjects")
+      .select("subject_name")
+      .eq("id", subjectId)
+      .single();
 
-      if (data) setParentName(data.subject_name);
-    }
+    if (data) setParentName(data.subject_name);
+  }
 
-    if (mode === "paper" && paperId) {
-      const { data } = await supabase
-        .from("papers")
-        .select("paper_title")
-        .eq("id", paperId)
-        .single();
+  if (mode === "paper" && paperId) {
+    const { data } = await supabase
+      .from("papers")
+      .select("paper_title")
+      .eq("id", paperId)
+      .single();
 
-      if (data) setParentName(data.paper_title);
-    }
-  };
+    if (data) setParentName(data.paper_title);
+  }
+};
+
 
   /* --------------------------
       FETCH CHAPTERS
   ---------------------------*/
   const fetchChapters = async () => {
-    if (!mode) return;
+  if (!mode) return;
 
-    setLoading(true);
+  const filterValue = mode === "subject" ? subjectId : paperId;
+  if (!filterValue) return; // 🔒 HARD STOP
 
-    const filterField = mode === "subject" ? "subject_id" : "paper_id";
-    const filterValue = mode === "subject" ? subjectId : paperId;
+  setLoading(true);
 
-    const { data, error } = await supabase
-      .from("chapters")
-      .select("*")
-      .eq(filterField, filterValue!)
-      .order("chapter_number", { ascending: true });
+  const filterField = mode === "subject" ? "subject_id" : "paper_id";
 
-    if (error) console.error("Error fetching chapters:", error);
-    else setChapters(data || []);
+  const { data, error } = await supabase
+    .from("chapters")
+    .select("*")
+    .eq(filterField, filterValue)
+    .order("chapter_number", { ascending: true });
 
-    setLoading(false);
-  };
+  if (error) console.error("Error fetching chapters:", error);
+  else setChapters(data || []);
+
+  setLoading(false);
+};
+
 
   /* --------------------------
       INITIAL + PARAM CHANGE LOAD

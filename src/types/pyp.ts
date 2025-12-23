@@ -15,7 +15,7 @@ export type PypPaper = {
   storage_path?: string | null;
   raw_text?: string | null;
   extraction_status: string;
-  meta?: any;
+  meta?: Record<string, unknown> | null;
 
   created_by?: string | null;
   created_at: string;
@@ -32,7 +32,10 @@ export type PypQuestion = {
   section?: string | null;
   difficulty_level?: string | null;
   concept_tags?: string[];
-  ai_metadata?: any;
+  ai_metadata?: Record<string, unknown> | null;
+  core_requirement?: string | null;
+  instructions?: string | null;
+  subparts?: QuestionSubpart[];
   created_at: string;
   updated_at: string;
 };
@@ -44,4 +47,22 @@ export type PypQuestionMapping = {
   relation_type: string;
   weight: number;
   created_at: string;
+};
+
+export type QuestionSubpart = {
+  label: string;
+  text: string;
+  marks: number | null;
+};
+
+export type QuestionAnalysis = {
+  topic: string;
+  standard: string;
+  question_type: string;
+  difficulty: string;
+  skills: string[];
+  action_verbs: string[];
+  expected_steps: string[];
+  summary?: string | null;
+  recommended_study_areas?: string[];
 };

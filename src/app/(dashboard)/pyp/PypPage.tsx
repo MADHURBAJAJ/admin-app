@@ -173,7 +173,8 @@ const validateHierarchy = () => {
     onSubjectChange: handleSubjectChange,
 
      // 🔥 REQUIRED by UploadTab, ExtractTab, MapTab, HeatmapTab
-  validateHierarchy,
+        validateHierarchy,
+        validateHierarchyAction: validateHierarchy,
   };
 
   /* ------------------------ UI ------------------------ */

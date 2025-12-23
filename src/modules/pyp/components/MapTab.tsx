@@ -364,11 +364,14 @@ console.log("TOPIC INDEX PAYLOAD", {
     try {
       setDeletingIds((prev) => addToSet(prev, q.id));
 
-      const res = await fetch("/api/pyp/analyse/delete", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ paper_id: paperId, question_id: q.id }),
-      });
+      const res = await fetch("/api/pyp/delete", {
+  method: "POST",
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify({
+    delete_question_mapping: true, // 👈 REQUIRED
+    question_id: q.id,             // 👈 REQUIRED
+  }),
+});
 
       const json = await res.json();
       if (!res.ok) toast.error(json.error || "Failed deleting");

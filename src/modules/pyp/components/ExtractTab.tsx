@@ -21,12 +21,12 @@ type ExtractTabProps = {
   groupId: string;
   paperId: string;
   subjectId: string;
-  onCourseChange: (id: string) => void;
-  onLevelChange: (id: string) => void;
-  onGroupChange: (id: string) => void;
-  onPaperChange: (id: string) => void;
-  onSubjectChange: (id: string) => void;
-  validateHierarchy: () => boolean;
+  onCourseChangeAction: (id: string) => void;
+  onLevelChangeAction: (id: string) => void;
+  onGroupChangeAction: (id: string) => void;
+  onPaperChangeAction: (id: string) => void;
+  onSubjectChangeAction: (id: string) => void;
+  validateHierarchyAction: () => boolean;
 };
 
 export default function ExtractTab(props: ExtractTabProps) {
@@ -36,7 +36,7 @@ export default function ExtractTab(props: ExtractTabProps) {
     groupId,
     paperId,
     subjectId,
-    validateHierarchy,
+    validateHierarchyAction,
   } = props;
 
   const [running, setRunning] = useState(false);
@@ -141,7 +141,7 @@ export default function ExtractTab(props: ExtractTabProps) {
   const handleExtract = async () => {
     console.log("[ExtractTab] ▶ handleExtract clicked");
 
-    if (!validateHierarchy()) return;
+    if (!validateHierarchyAction()) return;
 
     setRunning(true);
 

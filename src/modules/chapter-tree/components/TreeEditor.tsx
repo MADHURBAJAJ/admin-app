@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 
 import JsonUploadModal from "@/modules/chapter-tree/components/JsonUploadModal";
+import { toast } from "sonner";
 import Link from "next/link";
 import { BookOpen } from "lucide-react";
 import { Home, List } from "lucide-react";
@@ -41,6 +42,7 @@ interface TreeEditorProps {
   chapterId: string;
   chapterName?: string;
   subjectId?: string;
+  paperId?: string;
 }
 
 export default function TreeEditor({ chapterId, chapterName, subjectId, }: TreeEditorProps) {
@@ -58,6 +60,7 @@ export default function TreeEditor({ chapterId, chapterName, subjectId, }: TreeE
 
   const [jsonModalOpen, setJsonModalOpen] = useState(false);
   const [subjectName, setSubjectName] = useState<string>("");
+  const [creating, setCreating] = useState(false);
 
 
   /* -------------------- Load Data -------------------- */
@@ -180,13 +183,39 @@ export default function TreeEditor({ chapterId, chapterName, subjectId, }: TreeE
       order_index: Number(node_path.split(".").pop()),
     };
 
+    // Mark creation in-progress so ChapterList can display a spinner.
+    try {
+      if (node_type === "topic" && typeof window !== "undefined") {
+        localStorage.setItem("chapter_tree_creating", chapterId);
+      }
+    } catch (err) {
+      /* ignore localStorage errors */
+    }
+
+    setCreating(true);
     const { error } = await supabase.from("chapter_tree").insert(newNode);
+    setCreating(false);
+
     if (error) {
       console.error("Error inserting node:", error);
+      try {
+        if (typeof window !== "undefined")
+          localStorage.removeItem("chapter_tree_creating");
+      } catch (e) {}
+      toast.error("Failed to create node");
       return;
     }
 
+    // creation succeeded: mark created and clear in-progress
+    try {
+      if (typeof window !== "undefined") {
+        localStorage.removeItem("chapter_tree_creating");
+        localStorage.setItem("chapter_tree_created", chapterId);
+      }
+    } catch (e) {}
+
     setNodes((prev) => [...prev, newNode]);
+    toast.success("Node created");
   };
 
   /* -------------------- Edit Node -------------------- */
@@ -686,18 +715,27 @@ const buildFullTreeText = (): string => {
         <button
           onClick={() => addNode("topic")}
           className="bg-blue-100 text-blue-700 px-3 py-1 rounded-full"
-        >
-          <Plus size={12} /> Topic
-        </button>
+          >
+            <Plus size={12} />
+            {creating ? (
+              <span className="ml-2 text-xs flex items-center gap-2">
+                <Loader2 className="animate-spin" size={12} /> Creating…
+              </span>
+            ) : (
+              <span className="ml-2">Topic</span>
+            )}
+          </button>
         <button
-          onClick={() => addNode("subtopic")}
-          className="bg-purple-100 text-purple-700 px-3 py-1 rounded-full"
+            onClick={() => addNode("subtopic")}
+            className="bg-purple-100 text-purple-700 px-3 py-1 rounded-full"
+            disabled={creating}
         >
           <Plus size={12} /> Subtopic
         </button>
         <button
-          onClick={() => addNode("concept")}
-          className="bg-emerald-100 text-emerald-700 px-3 py-1 rounded-full"
+            onClick={() => addNode("concept")}
+            className="bg-emerald-100 text-emerald-700 px-3 py-1 rounded-full"
+            disabled={creating}
         >
           <Plus size={12} /> Concept
         </button>

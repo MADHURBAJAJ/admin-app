@@ -4,13 +4,55 @@ import { supabaseServer } from "@/lib/supabaseServer";
 export async function POST(req: Request) {
   try {
     const body = await req.json();
+
     const {
-      id,
+      id, // PYP ID (only for PYP-level deletes)
+      question_id,
+      delete_question_mapping = false,
       delete_pdf = false,
       delete_extracted = false,
       delete_reconstructed = false,
     } = body;
 
+    const supabase = supabaseServer;
+
+    console.log("🧨 DELETE API PAYLOAD:", body);
+
+
+    /* --------------------------------------------------------------------
+       0️⃣ DELETE QUESTION ANALYSIS + TOPIC MAPPING (SAFE)
+       Used by MapTab — NEVER touches PYP / PDF
+    -------------------------------------------------------------------- */
+    if (delete_question_mapping === true) {
+      if (!question_id) {
+        return NextResponse.json(
+          { success: false, error: "Missing question_id" },
+          { status: 400 }
+        );
+      }
+
+      // 1. Delete analysis text
+      await supabase
+        .from("pyp_question_analysis")
+        .delete()
+        .eq("question_id", question_id);
+
+      // 2. Delete topic index mapping
+      await supabase
+        .from("exam_topic_index")
+        .delete()
+        .eq("question_id", question_id);
+
+      return NextResponse.json({
+        success: true,
+        deleted: "question_mapping",
+        question_id,
+      });
+    }
+
+    /* --------------------------------------------------------------------
+       From here onward → PYP-level operations REQUIRE id
+    -------------------------------------------------------------------- */
     if (!id) {
       return NextResponse.json(
         { success: false, error: "Missing id" },
@@ -18,9 +60,7 @@ export async function POST(req: Request) {
       );
     }
 
-    const supabase = supabaseServer;
-
-    // Fetch paper details first (storage_path needed for pdf delete)
+    // Fetch paper details (needed for PDF delete)
     const { data: paper, error: fetchErr } = await supabase
       .from("pyp_papers")
       .select("storage_path")
@@ -36,9 +76,8 @@ export async function POST(req: Request) {
 
     /* --------------------------------------------------------------------
        1️⃣ DELETE RECONSTRUCTED OUTPUT (AI GENERATED)
-       Removes from pyp_ai_outputs + resets reconstruction state
     -------------------------------------------------------------------- */
-    if (delete_reconstructed) {
+    if (delete_reconstructed === true) {
       await supabase.from("pyp_ai_outputs").delete().eq("pyp_id", id);
 
       await supabase
@@ -52,9 +91,8 @@ export async function POST(req: Request) {
 
     /* --------------------------------------------------------------------
        2️⃣ DELETE EXTRACTED OCR TEXT
-       Clears raw_text, tables, preview, extraction flags
     -------------------------------------------------------------------- */
-    if (delete_extracted) {
+    if (delete_extracted === true) {
       await supabase
         .from("pyp_papers")
         .update({
@@ -68,23 +106,17 @@ export async function POST(req: Request) {
     }
 
     /* --------------------------------------------------------------------
-       3️⃣ DELETE PDF (FULL CASCADE)
-       This is a destructive delete:
-       - deletes PDF file
-       - deletes pyp_ai_outputs
-       - deletes DB row completely
+       3️⃣ DELETE PDF (FULL DESTRUCTIVE DELETE)
+       ⚠️ Requires explicit confirmation
     -------------------------------------------------------------------- */
-    if (delete_pdf) {
+    if (delete_pdf === true && body.confirm === "DELETE_PYP") {
       if (paper.storage_path) {
         await supabase.storage
           .from("pyp-raw-pdfs")
           .remove([paper.storage_path]);
       }
 
-      // Remove generated outputs also
       await supabase.from("pyp_ai_outputs").delete().eq("pyp_id", id);
-
-      // Finally remove the main row
       await supabase.from("pyp_papers").delete().eq("id", id);
 
       return NextResponse.json({
@@ -94,7 +126,7 @@ export async function POST(req: Request) {
     }
 
     /* --------------------------------------------------------------------
-       If no full delete, return success for partial updates
+       Partial success response
     -------------------------------------------------------------------- */
     return NextResponse.json({
       success: true,
