@@ -15,7 +15,16 @@ export function buildChapterTreeFromRows(rows: any[]): any[] {
 		if (!row || !row.id) return;
 		byId[row.id] = {
 			...row,
-			title: row.title || row.chapter_name || row.topic_name || row.concept_name,
+			title:
+				row.title ||
+				row.node_name ||
+				row.name ||
+				row.chapter_name ||
+				row.topic_name ||
+				row.concept_name ||
+				row.label ||
+				row.node_title ||
+				null,
 			children: [],
 		};
 	});

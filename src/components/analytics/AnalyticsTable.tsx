@@ -764,37 +764,43 @@ export default function AnalyticsTable({
         onOpenChapterTreeForChapterAction={async (chapterName: string) => {
           console.log('[AnalyticsTable][OpenChapterTree] clicked');
           console.log('[AnalyticsTable][OpenChapterTree] chapterName:', chapterName);
-          const normName = normalizeChapterName(chapterName);
-          console.log('[AnalyticsTable][OpenChapterTree] normName:', normName);
-          const match = Array.isArray(chapterTree)
-            ? chapterTree.find((c: any) => normalizeChapterName(c.chapter_name) === normName)
-            : null;
-          console.log('[AnalyticsTable][OpenChapterTree] match from chapters:', match);
-          if (match?.id) {
-            try {
-              console.log('[AnalyticsTable][OpenChapterTree] fetching chapter_tree for chapter_id', match.id);
-              const { data, error } = await supabase
-                .from('chapter_tree')
-                .select('*')
-                .eq('chapter_id', match.id);
-              const rows = (data || []) as any[];
-              console.log('[AnalyticsTable][OpenChapterTree] supabase result:', { error, rows });
-              if (!error && Array.isArray(rows)) {
-                const tree = buildChapterTreeFromRows(rows);
-                setSelectedChapterTreeNodes(tree);
-                setOpenGenerator(prev => (prev ? { ...prev, showChapterTreeModal: true } : prev));
-              } else {
-                setSelectedChapterTreeNodes([]);
-              }
-            } catch {
-              console.warn('[AnalyticsTable][OpenChapterTree] supabase error while fetching chapter_tree');
+          // Resolve paper/subject context first so we can pull the whole DB tree for that scope
+          const resolvedSubjectId = subjectId || chapterTree?.[0]?.subject_id || null;
+          const resolvedPaperId = paperId || chapterTree?.[0]?.paper_id || null;
+          console.log('[AnalyticsTable][OpenChapterTree] resolvedPaperId/resolvedSubjectId', { resolvedPaperId, resolvedSubjectId });
+
+          if (!resolvedPaperId && !resolvedSubjectId) {
+            console.warn('[AnalyticsTable][OpenChapterTree] no paperId/subjectId available to fetch chapter_tree');
+            setSelectedChapterTreeNodes([]);
+            setOpenGenerator(prev => (prev ? { ...prev, showChapterTreeModal: true } : prev));
+            return;
+          }
+
+          try {
+            let query = supabase.from('chapter_tree').select('*');
+            if (resolvedPaperId) {
+              query = query.eq('paper_id', resolvedPaperId);
+            } else if (resolvedSubjectId) {
+              query = query.eq('subject_id', resolvedSubjectId);
+            }
+            const { data, error } = await query;
+            const rows = (data || []) as any[];
+            console.log('[AnalyticsTable][OpenChapterTree] fetched chapter_tree rows count', rows.length);
+            // Log a sample of rows to help detect schema differences
+            console.log('[AnalyticsTable][OpenChapterTree] sample rows', rows.slice(0, 5));
+            if (!error && Array.isArray(rows) && rows.length > 0) {
+              const tree = buildChapterTreeFromRows(rows);
+              console.log('[AnalyticsTable][OpenChapterTree] built tree roots', tree.length, tree.slice(0, 3));
+              setSelectedChapterTreeNodes(tree);
+            } else {
               setSelectedChapterTreeNodes([]);
             }
-          } else {
-            console.warn('[AnalyticsTable][OpenChapterTree] no matching chapter found in flat chapterTree');
+            setOpenGenerator(prev => (prev ? { ...prev, showChapterTreeModal: true } : prev));
+          } catch (e) {
+            console.warn('[AnalyticsTable][OpenChapterTree] supabase error while fetching chapter_tree', e);
             setSelectedChapterTreeNodes([]);
+            setOpenGenerator(prev => (prev ? { ...prev, showChapterTreeModal: true } : prev));
           }
-          console.log('[AnalyticsTable][OpenChapterTree] opening chapter tree modal');
         }}
       />
       {/* Question Modal/Drawer */}
