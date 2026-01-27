@@ -3,18 +3,21 @@
 import { ArrowRight } from "lucide-react";
 
 type Props = {
-  stats: { chapter: string; topic: string }[];
+  stats: { chapter: string; topic: string; attempt?: string }[];
+  totalAttempts?: number;
   onSelectTopicAction: (topic: string) => void;
 };
 
-export default function TopicFrequencyTable({ stats, onSelectTopicAction }: Props) {
-  const freqMap = new Map<string, number>();
-
+export default function TopicFrequencyTable({ stats, totalAttempts, onSelectTopicAction }: Props) {
+  // Map: topic -> Set of attempts (PYPs)
+  const topicAttemptMap = new Map<string, Set<string>>();
   stats.forEach((s) => {
-    freqMap.set(s.topic, (freqMap.get(s.topic) || 0) + 1);
+    if (!topicAttemptMap.has(s.topic)) topicAttemptMap.set(s.topic, new Set());
+    if (s.attempt) topicAttemptMap.get(s.topic)!.add(s.attempt);
   });
-
-  const rows = Array.from(freqMap.entries()).sort((a, b) => b[1] - a[1]);
+  const rows = Array.from(topicAttemptMap.entries())
+    .map(([topic, attempts]) => ({ topic, freq: attempts.size }))
+    .sort((a, b) => b.freq - a.freq);
 
   return (
     <div className="border rounded-md overflow-hidden">
@@ -22,16 +25,18 @@ export default function TopicFrequencyTable({ stats, onSelectTopicAction }: Prop
         <thead className="bg-muted/40">
           <tr>
             <th className="border p-2 text-left">Topic</th>
-            <th className="border p-2 text-center">Frequency</th>
+            <th className="border p-2 text-center">Frequency (PYPs)</th>
+            {typeof totalAttempts === 'number' && <th className="border p-2 text-center">Out of</th>}
             <th className="border p-2 text-center">Action</th>
           </tr>
         </thead>
 
         <tbody>
-          {rows.map(([topic, freq]) => (
+          {rows.map(({ topic, freq }) => (
             <tr key={topic} className="hover:bg-muted/20 transition">
               <td className="border p-2">{topic}</td>
               <td className="border p-2 text-center">{freq}</td>
+              {typeof totalAttempts === 'number' && <td className="border p-2 text-center">{totalAttempts}</td>}
               <td className="border p-2 text-center">
                 <button
                   onClick={() => onSelectTopicAction(topic)}

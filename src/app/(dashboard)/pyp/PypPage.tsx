@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useSearchParams, useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabaseClient";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 
@@ -19,6 +20,8 @@ const normalize = (rows: any[] = [], key: string) =>
 type SimpleItem = { id: string; name: string };
 
 export default function PypPage() {
+  const searchParams = typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null;
+  const questionIdFromQuery = searchParams?.get('questionId') || null;
   /* ------------------------ State ------------------------ */
   const [courses, setCourses] = useState<SimpleItem[]>([]);
   const [levels, setLevels] = useState<SimpleItem[]>([]);
@@ -33,6 +36,15 @@ export default function PypPage() {
   const [subjectId, setSubjectId] = useState("");
 
   const [activeTab, setActiveTab] = useState("papers");
+  // For deep-linking to a specific mapping panel
+  const [expandQuestionId, setExpandQuestionId] = useState<string | null>(null);
+  // On mount, check for questionId in query params and switch to Map tab if present
+  useEffect(() => {
+    if (questionIdFromQuery) {
+      setActiveTab("map");
+      setExpandQuestionId(questionIdFromQuery);
+    }
+  }, [questionIdFromQuery]);
 
   /* ------------------------ Load Courses ------------------------ */
   useEffect(() => {
@@ -77,7 +89,22 @@ export default function PypPage() {
       `/api/pypHierarchy?course_id=${courseId}&level_id=${lid}`
     );
     const json = await res.json();
-    setGroups(normalize(json.groups || [], "name"));
+    const g = normalize(json.groups || [], "name");
+    setGroups(g);
+
+    // If the level has no groups but the backend returned papers directly (some courses do this),
+    // populate papers so the Upload/Map UI shows Paper selection.
+    if ((!g || g.length === 0) && Array.isArray(json.papers) && json.papers.length > 0) {
+      const paperList = normalize(json.papers || [], "name");
+      setPapers(paperList);
+
+      // If there's exactly one paper and no paper selected yet, auto-select it and load subjects
+      if (paperList.length === 1 && !paperId) {
+        const pid = paperList[0].id;
+        // Use the handlePaperChange flow to ensure subjects are loaded
+        await handlePaperChange(pid);
+      }
+    }
   };
 
   const handleGroupChange = async (gid: string) => {
@@ -216,7 +243,7 @@ const validateHierarchy = () => {
 
         <TabsContent value="map">
          {paperId ? (
-          <MapTab paperId={paperId} subjectId={subjectId} />
+          <MapTab paperId={paperId} subjectId={subjectId} expandQuestionId={expandQuestionId} />
              ) : (
             <div className="text-muted-foreground text-xs p-4">
               Select a paper to start mapping.

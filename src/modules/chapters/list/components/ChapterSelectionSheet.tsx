@@ -72,6 +72,7 @@ export default function ChapterSelectionSheet() {
   } | null>(null);
 
   const [loading, setLoading] = useState(false);
+  const [open, setOpen] = useState(true);
 
   /* -------------------------------------------------
      Load courses on mount
@@ -300,7 +301,18 @@ export default function ChapterSelectionSheet() {
      RENDER
   --------------------------------------------------- */
   return (
-    <Sheet open={true} onOpenChange={() => {}}>
+    <Sheet
+      open={open}
+      onOpenChange={(next) => {
+        setOpen(next);
+        if (!next) {
+          // If user closes the sheet, navigate to Subjects (safe fallback)
+          try {
+            router.push("/subjects");
+          } catch {}
+        }
+      }}
+    >
       <SheetContent side="right" className="w-full sm:max-w-lg">
         <SheetHeader>
           <SheetTitle>Select structure to manage chapters</SheetTitle>

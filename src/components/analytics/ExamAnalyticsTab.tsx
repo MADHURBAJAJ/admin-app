@@ -1,656 +1,367 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import React, { useEffect, useState } from "react";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Button } from "@/components/ui/button";
+import AnalyticsTable, { AnalyticsJson } from "./AnalyticsTable";
+import HeatmapPanel from "./HeatmapPanel";
+import { Mapping, PypAnalyticsMatcher } from "./PypAnalyticsMatcher";
+import { HierarchySelector, SimpleItem as HierarchyItem } from "@/components/common/HierarchySelector";
 import { supabase } from "@/lib/supabaseClient";
 
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import {
-  Select,
-  SelectTrigger,
-  SelectContent,
-  SelectItem,
-  SelectValue,
-} from "@/components/ui/select";
-import { ScrollArea } from "@/components/ui/scroll-area";
+/**
+ * Minimal, clean ExamAnalyticsTab with four tabs:
+ * - Upload: paste raw JSON rows to load analytics
+ * - Analytics: renders AnalyticsTable
+ * - Heatmap: renders HeatmapPanel
+ * - Matcher: renders PypAnalyticsMatcher
+ */
 
-import ChapterHeatmap from "./ChapterHeatmap";
-import TopicFrequencyTable from "./TopicFrequencyTable";
-import AIRecommendations from "./AIRecommendations";
-import QuestionDrawer from "./QuestionDrawer";
-
-import { Loader2, BarChart3 } from "lucide-react";
-
-type SimpleItem = { id: string; name: string };
-
-const normalize = (rows: any[] | null | undefined, key: string): SimpleItem[] =>
-  (rows || []).map((r) => ({
-    id: r.id as string,
-    name: r[key] as string,
-  }));
-
-type ChapterStat = {
-  chapter: string;
-  questionCount: number;
-  topicCount: number;
+type RawRow = {
+  chapter_name?: string;
+  chapter_no?: number;
+  topic_name?: string;
+  topic_no?: number;
+  concept_name?: string;
+  subtopic_name?: string | null;
+  attempt?: string;
+  question_no?: string | number;
+  question_text?: string;
+  marks?: number | string | null;
 };
 
-type TopicStat = {
-  topic: string;
-  chapter: string;
-  count: number;
-};
+function normalizeRaw(rows: RawRow[]): AnalyticsJson[] {
+  const chapterMap = new Map<string, AnalyticsJson>();
+  rows.forEach((row, idx) => {
+    const chapterName = row.chapter_name?.trim() || `Chapter ${idx + 1}`;
+    const chapterKey = chapterName.toLowerCase();
+    if (!chapterMap.has(chapterKey)) {
+      chapterMap.set(chapterKey, {
+        chapter_no: typeof row.chapter_no === "number" ? row.chapter_no : chapterMap.size + 1,
+        chapter_name: chapterName,
+        topics: [],
+      });
+    }
+    const chapter = chapterMap.get(chapterKey)!;
+
+    const topicName = row.topic_name?.trim() || "Untitled Topic";
+    const topicKey = topicName.toLowerCase();
+    let topic = chapter.topics.find((t) => t.topic_name.toLowerCase() === topicKey);
+    if (!topic) {
+      topic = {
+        topic_no: typeof row.topic_no === "number" ? row.topic_no : chapter.topics.length + 1,
+        topic_name: topicName,
+        subtopics: [],
+        concepts: [],
+      } as any;
+      chapter.topics.push(topic);
+    }
+
+    const conceptName = row.concept_name?.trim() || "Untitled Concept";
+    let concept = topic.concepts.find((c: any) => c.concept_name.toLowerCase() === conceptName.toLowerCase());
+    if (!concept) {
+      concept = { concept_name: conceptName, times_asked: 0, questions: [] } as any;
+      topic.concepts.push(concept);
+    }
+
+    const marksVal = typeof row.marks === "number"
+      ? row.marks
+      : typeof row.marks === "string"
+        ? Number.parseFloat(row.marks) || 0
+        : 0;
+
+    concept.times_asked += 1;
+    concept.questions.push({
+      attempt: row.attempt || "",
+      question_no: String(row.question_no ?? concept.questions.length + 1),
+      question_text: row.question_text || "",
+      marks: marksVal,
+    });
+  });
+
+  return Array.from(chapterMap.values());
+}
 
 export default function ExamAnalyticsTab() {
-  const [courses, setCourses] = useState<SimpleItem[]>([]);
-  const [levels, setLevels] = useState<SimpleItem[]>([]);
-  const [groups, setGroups] = useState<SimpleItem[]>([]);
-  const [papers, setPapers] = useState<SimpleItem[]>([]);
-  const [subjects, setSubjects] = useState<SimpleItem[]>([]);
+  const [activeTab, setActiveTab] = useState<"upload" | "analytics" | "heatmap" | "matcher">("upload");
+  const [jsonInput, setJsonInput] = useState<string>("");
+  const [analyticsData, setAnalyticsData] = useState<AnalyticsJson[]>([]);
+  const [pypData] = useState<any[]>([]);
+  const [mappings, setMappings] = useState<Mapping[]>([]);
+  const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState<boolean>(false);
 
-  const [selectedCourse, setSelectedCourse] = useState("");
-  const [selectedLevel, setSelectedLevel] = useState("");
-  const [selectedGroup, setSelectedGroup] = useState("");
-  const [selectedPaper, setSelectedPaper] = useState("");
-  const [selectedSubject, setSelectedSubject] = useState("");
+  // Selection state for course / level / group / paper / subject in analytics tab.
+  // Reuse the same hierarchy APIs as the PYP dashboard.
+  const [courses, setCourses] = useState<HierarchyItem[]>([]);
+  const [levels, setLevels] = useState<HierarchyItem[]>([]);
+  const [groups, setGroups] = useState<HierarchyItem[]>([]);
+  const [papers, setPapers] = useState<HierarchyItem[]>([]);
+  const [subjects, setSubjects] = useState<HierarchyItem[]>([]);
+  const [selectedCourseId, setSelectedCourseId] = useState<string>("");
+  const [selectedLevelId, setSelectedLevelId] = useState<string>("");
+  const [selectedGroupId, setSelectedGroupId] = useState<string>("");
+  const [selectedPaperId, setSelectedPaperId] = useState<string>("");
+  const [selectedSubjectId, setSelectedSubjectId] = useState<string>("");
 
-  const [chapterStats, setChapterStats] = useState<ChapterStat[]>([]);
-  const [topicStats, setTopicStats] = useState<TopicStat[]>([]);
-  const [loading, setLoading] = useState(false);
-
-  const [drawerOpen, setDrawerOpen] = useState(false);
-  const [drawerTopic, setDrawerTopic] = useState<string | null>(null);
-  const [drawerQuestions, setDrawerQuestions] = useState<any[]>([]);
-
-  /* ------------------------------------------------------------------
-   * 1️⃣ LOAD COURSES
-   * ------------------------------------------------------------------ */
+  // Load courses once (same as PypPage)
   useEffect(() => {
-    const loadCourses = async () => {
-      console.log("🔵 [Analytics] Loading courses...");
-      const { data, error } = await supabase
-        .from("courses")
-        .select("id, course_name");
+    const normalize = (rows: any[] = [], key: string): HierarchyItem[] =>
+      rows.map((r) => ({ id: r.id as string, name: r[key] as string }));
 
+    const loadCourses = async () => {
+      const { data, error } = await supabase.from("courses").select("*");
       if (error) {
-        console.error("🔴 [Analytics] Error loading courses:", error.message);
+        console.error("[ExamAnalyticsTab] Error loading courses:", error.message);
         return;
       }
-
-      const norm = normalize(data, "course_name");
-      console.log("🔵 [Analytics] Courses:", norm);
-      setCourses(norm);
+      setCourses(normalize(data || [], "course_name"));
     };
 
     loadCourses();
   }, []);
 
-  /* ------------------------------------------------------------------
-   * 2️⃣ LOAD LEVELS when course changes
-   * ------------------------------------------------------------------ */
+  // Auto-load analytics from Supabase (via API) if available
   useEffect(() => {
-    if (!selectedCourse) {
-      setLevels([]);
-      setGroups([]);
-      setPapers([]);
-      setSubjects([]);
-      setSelectedLevel("");
-      setSelectedGroup("");
-      setSelectedPaper("");
-      setSelectedSubject("");
-      return;
-    }
-
-    const loadLevels = async () => {
-      console.log("🔵 [Analytics] Loading levels for course:", selectedCourse);
-      const { data, error } = await supabase
-        .from("levels")
-        .select("id, level_name")
-        .eq("course_id", selectedCourse);
-
-      if (error) {
-        console.error("🔴 [Analytics] Error loading levels:", error.message);
-        return;
-      }
-
-      const norm = normalize(data, "level_name");
-      console.log("🔵 [Analytics] Levels:", norm);
-      setLevels(norm);
-    };
-
-    loadLevels();
-  }, [selectedCourse]);
-
-  /* ------------------------------------------------------------------
-   * 3️⃣ LOAD GROUPS when level changes
-   * ------------------------------------------------------------------ */
-  useEffect(() => {
-    if (!selectedLevel) {
-      setGroups([]);
-      setPapers([]);
-      setSubjects([]);
-      setSelectedGroup("");
-      setSelectedPaper("");
-      setSelectedSubject("");
-      return;
-    }
-
-    const loadGroups = async () => {
-      console.log("🔵 [Analytics] Loading groups for level:", selectedLevel);
-      const { data, error } = await supabase
-        .from("groups")
-        .select("id, group_name")
-        .eq("level_id", selectedLevel);
-
-      if (error) {
-        console.error("🔴 [Analytics] Error loading groups:", error.message);
-        return;
-      }
-
-      const norm = normalize(data, "group_name");
-      console.log("🔵 [Analytics] Groups:", norm);
-      setGroups(norm);
-    };
-
-    loadGroups();
-  }, [selectedLevel]);
-
-  /* ------------------------------------------------------------------
-   * 4️⃣ LOAD PAPERS when group changes
-   * ------------------------------------------------------------------ */
-  useEffect(() => {
-    if (!selectedGroup) {
-      setPapers([]);
-      setSubjects([]);
-      setSelectedPaper("");
-      setSelectedSubject("");
-      return;
-    }
-
-    const loadPapers = async () => {
-      console.log("🔵 [Analytics] Loading papers for group:", selectedGroup);
-      const { data, error } = await supabase
-        .from("papers")
-        .select("id, paper_title")
-        .eq("group_id", selectedGroup);
-
-      if (error) {
-        console.error("🔴 [Analytics] Error loading papers:", error.message);
-        return;
-      }
-
-      const norm = normalize(data, "paper_title");
-      console.log("🔵 [Analytics] Papers:", norm);
-      setPapers(norm);
-    };
-
-    loadPapers();
-  }, [selectedGroup]);
-
-  /* ------------------------------------------------------------------
-   * 5️⃣ LOAD SUBJECTS when paper changes
-   *    ⚠ Some courses have NO subjects at all → then `subjects` will stay []
-   * ------------------------------------------------------------------ */
-  useEffect(() => {
-    if (!selectedPaper) {
-      setSubjects([]);
-      setSelectedSubject("");
-      return;
-    }
-
-    const loadSubjects = async () => {
-      console.log("🔵 [Analytics] Loading subjects for paper:", selectedPaper);
-      const { data, error } = await supabase
-        .from("subjects")
-        .select("id, subject_name")
-        .eq("paper_id", selectedPaper);
-
-      if (error) {
-        console.error("🔴 [Analytics] Error loading subjects:", error.message);
-        return;
-      }
-
-      const norm = normalize(data, "subject_name");
-      console.log("🔵 [Analytics] Subjects:", norm);
-      setSubjects(norm);
-    };
-
-    loadSubjects();
-  }, [selectedPaper]);
-
-  /* ------------------------------------------------------------------
-   * 6️⃣ LOAD ANALYTICS
-   *
-   * Rules:
-   * - If `subjects.length > 0` → we MUST use selectedSubject (filter via subject_name)
-   * - If `subjects.length === 0` → we MUST use selectedPaper (filter via paper_id)
-   * - Min: one of them must be present (your rule)
-   * ------------------------------------------------------------------ */
-  useEffect(() => {
-    const loadAnalytics = async () => {
-      console.log("🔵 [Analytics] loadAnalytics triggered with:", {
-        selectedCourse,
-        selectedLevel,
-        selectedGroup,
-        selectedPaper,
-        selectedSubject,
-        subjectsCount: subjects.length,
-      });
-
-      // Guard: need at least course + group; but core is paper or subject
-      if (!selectedPaper && subjects.length === 0) {
-        console.log(
-          "🟡 [Analytics] No paper selected and no subjects exist → cannot load analytics yet."
-        );
-        setChapterStats([]);
-        setTopicStats([]);
-        return;
-      }
-
-      // Decide filter mode
-      const hasSubjects = subjects.length > 0;
-
-      if (hasSubjects && !selectedSubject) {
-        console.log(
-          "🟡 [Analytics] Subjects exist but no subject selected → waiting for subject selection."
-        );
-        setChapterStats([]);
-        setTopicStats([]);
-        return;
-      }
-
-      setLoading(true);
-
-      let query = supabase.from("exam_topic_index").select("*");
-
-      if (hasSubjects) {
-        // Filter by SUBJECT NAME (text) because exam_topic_index.subject is a text field.
-        const subjRow = subjects.find((s) => s.id === selectedSubject);
-        const subjectName = subjRow?.name;
-
-        console.log("🔵 [Analytics] Filtering by subject:", {
-          selectedSubject,
-          subjectName,
+    let cancelled = false;
+    const fetchData = async () => {
+      try {
+        setLoading(true);
+        const res = await fetch("/api/analytics/fetch", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({}),
         });
-
-        if (!subjectName) {
-          console.warn(
-            "🟡 [Analytics] No matching subjectName found for selectedSubject."
-          );
-          setLoading(false);
-          setChapterStats([]);
-          setTopicStats([]);
+        const json = await res.json();
+        if (cancelled) return;
+        if (!res.ok || !json?.success) {
+          setError(json?.error || "Failed to load analytics data");
           return;
         }
-
-        query = query.eq("subject", subjectName);
-      } else {
-  // No subjects in this structure → filter by curriculum paper
-  console.log("🔵 [Analytics] Filtering by curriculum_paper_id:", selectedPaper);
-
-  if (!selectedPaper) {
-    setLoading(false);
-    setChapterStats([]);
-    setTopicStats([]);
-    return;
-  }
-
-  // ⭐ IMPORTANT: exam_topic_index now stores curriculum_paper_id
-  query = query.eq("curriculum_paper_id", selectedPaper);
-}
-
-
-      const { data, error } = await query;
-
-      if (error) {
-        console.error("🔴 [Analytics] Error loading exam_topic_index:", error.message);
-        setLoading(false);
-        setChapterStats([]);
-        setTopicStats([]);
-        return;
+        const normalized = normalizeRaw((json.data || []) as RawRow[]);
+        setAnalyticsData(normalized);
+        if (normalized.length > 0) {
+          setActiveTab("analytics");
+        }
+      } catch (e: any) {
+        if (!cancelled) setError(e?.message || "Failed to load analytics data");
+      } finally {
+        if (!cancelled) setLoading(false);
       }
-
-      console.log("🔵 [Analytics] exam_topic_index rows:", data);
-
-      // ---------------- Aggregate by chapter ----------------
-
-// STEP 1: Load chapter names for display
-const chapterIds = Array.from(new Set((data || []).map((r) => r.chapter_id)));
-
-const { data: chapterInfo } = await supabase
-  .from("chapters")
-  .select("id, chapter_name")
-  .in("id", chapterIds);
-
-const chapterNameMap: Record<string, string> = {};
-(chapterInfo || []).forEach((c) => {
-  chapterNameMap[c.id] = c.chapter_name;
-});
-
-const chapterMap = new Map<
-  string,
-  { chapter: string; questionIds: Set<string>; topics: Set<string> }
->();
-
-const topicMap = new Map<
-  string,
-  { topic: string; chapter: string; count: number }
->();
-
-(data || []).forEach((row: any) => {
-  const chapterName =
-    chapterNameMap[row.chapter_id] || "Unknown Chapter";
-
-  const topicName = row.topic_name || null;
-
-  // Create chapter bucket if missing
-  if (!chapterMap.has(chapterName)) {
-    chapterMap.set(chapterName, {
-      chapter: chapterName,
-      questionIds: new Set(),
-      topics: new Set(),
-    });
-  }
-
-  const chapterEntry = chapterMap.get(chapterName)!;
-
-  // Add question to the chapter set
-  chapterEntry.questionIds.add(row.question_id);
-
-  // Add topic under chapter
-  if (topicName) chapterEntry.topics.add(topicName);
-
-  // Build topic map
-  if (topicName) {
-    const key = `${chapterName}::${topicName}`;
-    if (!topicMap.has(key)) {
-      topicMap.set(key, {
-        topic: topicName,
-        chapter: chapterName,
-        count: 0,
-      });
-    }
-    topicMap.get(key)!.count++;
-  }
-});
-
-// Convert maps to arrays
-const chapterStatsArr: ChapterStat[] = Array.from(chapterMap.values()).map(
-  (c) => ({
-    chapter: c.chapter,
-    questionCount: c.questionIds.size,
-    topicCount: c.topics.size,
-  })
-);
-
-const topicStatsArr: TopicStat[] = Array.from(topicMap.values());
-
-console.log("🔵 [Analytics] Aggregated chapterStats:", chapterStatsArr);
-console.log("🔵 [Analytics] Aggregated topicStats:", topicStatsArr);
-
-setChapterStats(chapterStatsArr);
-setTopicStats(topicStatsArr);
-setLoading(false);
-
     };
+    fetchData();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
-    // Trigger whenever subject or paper selection changes,
-    // and also when subjects array changes (structure detection)
-    loadAnalytics();
-  }, [selectedPaper, selectedSubject, subjects]);
+  const hasData = analyticsData.length > 0;
 
-  /* ------------------------------------------------------------------
-   * 7️⃣ OPEN TOPIC DRAWER
-   * ------------------------------------------------------------------ */
-  const openTopicDrawer = async (topic: string) => {
-    console.log("🔵 [Analytics] Opening topic drawer for:", topic);
-    setDrawerTopic(topic);
-    setDrawerOpen(true);
-
-    const { data, error } = await supabase
-      .from("exam_topic_index")
-      .select("*")
-      .contains("topics", [topic]);
-
-    if (error) {
-      console.error("🔴 [Analytics] Error loading questions for topic:", error.message);
-      setDrawerQuestions([]);
-      return;
+  const onUpload = () => {
+    setError(null);
+    try {
+      const parsed = JSON.parse(jsonInput || "[]");
+      if (!Array.isArray(parsed)) {
+        throw new Error("Expected an array of rows");
+      }
+      const normalized = normalizeRaw(parsed as RawRow[]);
+      setAnalyticsData(normalized);
+      setActiveTab("analytics");
+    } catch (e: any) {
+      setError(e?.message || "Invalid JSON");
     }
-
-    setDrawerQuestions(data || []);
   };
 
-  /* ------------------------------------------------------------------
-   * 8️⃣ UI
-   * ------------------------------------------------------------------ */
-  const hasSubjects = subjects.length > 0;
+  const onMatch = (mapping: Mapping) => setMappings((prev) => [...prev, mapping]);
+
+  // Handlers to load hierarchy options, mirroring /api/pypHierarchy usage in PypPage
+  const handleCourseChange = async (cid: string) => {
+    setSelectedCourseId(cid);
+    setSelectedLevelId("");
+    setSelectedGroupId("");
+    setSelectedPaperId("");
+    setSelectedSubjectId("");
+    setLevels([]);
+    setGroups([]);
+    setPapers([]);
+    setSubjects([]);
+
+    if (!cid) return;
+
+    const res = await fetch(`/api/pypHierarchy?course_id=${cid}`);
+    const json = await res.json();
+    setLevels((json.levels || []) as HierarchyItem[]);
+  };
+
+  const handleLevelChange = async (lid: string) => {
+    setSelectedLevelId(lid);
+    setSelectedGroupId("");
+    setSelectedPaperId("");
+    setSelectedSubjectId("");
+    setGroups([]);
+    setPapers([]);
+    setSubjects([]);
+
+    if (!selectedCourseId || !lid) return;
+
+    const res = await fetch(
+      `/api/pypHierarchy?course_id=${selectedCourseId}&level_id=${lid}`
+    );
+    const json = await res.json();
+    const g = (json.groups || []) as HierarchyItem[];
+    setGroups(g);
+
+    // If level has no groups but returns papers directly, surface them (same as PypPage)
+    if ((!g || g.length === 0) && Array.isArray(json.papers) && json.papers.length > 0) {
+      setPapers((json.papers || []) as HierarchyItem[]);
+    }
+  };
+
+  const handleGroupChange = async (gid: string) => {
+    setSelectedGroupId(gid);
+    setSelectedPaperId("");
+    setSelectedSubjectId("");
+    setPapers([]);
+    setSubjects([]);
+
+    if (!selectedCourseId || !selectedLevelId || !gid) return;
+
+    const res = await fetch(
+      `/api/pypHierarchy?course_id=${selectedCourseId}&level_id=${selectedLevelId}&group_id=${gid}`
+    );
+    const json = await res.json();
+    setPapers((json.papers || []) as HierarchyItem[]);
+  };
+
+  const handlePaperChange = async (pid: string) => {
+    setSelectedPaperId(pid);
+    setSelectedSubjectId("");
+    setSubjects([]);
+
+    if (!selectedCourseId || !selectedLevelId || !pid) return;
+
+    const res = await fetch(
+      `/api/pypHierarchy?course_id=${selectedCourseId}&level_id=${selectedLevelId}&group_id=${selectedGroupId}&paper_id=${pid}`
+    );
+    const json = await res.json();
+    setSubjects((json.subjects || []) as HierarchyItem[]);
+  };
+
+  const handleSubjectChange = (sid: string) => {
+    setSelectedSubjectId(sid);
+  };
 
   return (
     <div className="space-y-4">
-      <h1 className="text-2xl font-bold flex items-center gap-2">
-        <BarChart3 className="h-5 w-5" />
-        Exam Analytics Dashboard
-      </h1>
+      <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as any)}>
+        <TabsList>
+          <TabsTrigger value="upload">Upload</TabsTrigger>
+          <TabsTrigger value="analytics">Analytics</TabsTrigger>
+          <TabsTrigger value="heatmap">Heatmap</TabsTrigger>
+          <TabsTrigger value="matcher">Matcher</TabsTrigger>
+        </TabsList>
 
-      {/* -------------------- FILTERS -------------------- */}
-      <div className="grid grid-cols-5 gap-3 p-3 border rounded-md bg-muted/20">
-        {/* Course */}
-        <div>
-          <label className="text-xs">Course</label>
-          <Select
-            value={selectedCourse}
-            onValueChange={(val) => {
-              setSelectedCourse(val);
-              setSelectedLevel("");
-              setSelectedGroup("");
-              setSelectedPaper("");
-              setSelectedSubject("");
-              setLevels([]);
-              setGroups([]);
-              setPapers([]);
-              setSubjects([]);
-              setChapterStats([]);
-              setTopicStats([]);
-            }}
-          >
-            <SelectTrigger>
-              <SelectValue placeholder="Select Course" />
-            </SelectTrigger>
-            <SelectContent>
-              {courses.map((c) => (
-                <SelectItem key={c.id} value={c.id}>
-                  {c.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-
-        {/* Level (if exists) */}
-        <div>
-          <label className="text-xs">Level</label>
-          <Select
-            value={selectedLevel}
-            onValueChange={(val) => {
-              setSelectedLevel(val);
-              setSelectedGroup("");
-              setSelectedPaper("");
-              setSelectedSubject("");
-              setGroups([]);
-              setPapers([]);
-              setSubjects([]);
-              setChapterStats([]);
-              setTopicStats([]);
-            }}
-          >
-            <SelectTrigger>
-              <SelectValue placeholder="Select Level" />
-            </SelectTrigger>
-            <SelectContent>
-              {levels.map((l) => (
-                <SelectItem key={l.id} value={l.id}>
-                  {l.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-
-        {/* Group (if exists) */}
-        <div>
-          <label className="text-xs">Group</label>
-          <Select
-            value={selectedGroup}
-            onValueChange={(val) => {
-              setSelectedGroup(val);
-              setSelectedPaper("");
-              setSelectedSubject("");
-              setPapers([]);
-              setSubjects([]);
-              setChapterStats([]);
-              setTopicStats([]);
-            }}
-          >
-            <SelectTrigger>
-              <SelectValue placeholder="Select Group" />
-            </SelectTrigger>
-            <SelectContent>
-              {groups.map((g) => (
-                <SelectItem key={g.id} value={g.id}>
-                  {g.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-
-        {/* Paper (always shown once group exists) */}
-        <div>
-          <label className="text-xs">Paper</label>
-          <Select
-            value={selectedPaper}
-            onValueChange={(val) => {
-              setSelectedPaper(val);
-              setSelectedSubject("");
-              setSubjects([]);
-              setChapterStats([]);
-              setTopicStats([]);
-            }}
-          >
-            <SelectTrigger>
-              <SelectValue placeholder="Select Paper" />
-            </SelectTrigger>
-            <SelectContent>
-              {papers.map((p) => (
-                <SelectItem key={p.id} value={p.id}>
-                  {p.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-
-        {/* Subject: only show if subjects actually exist for this paper */}
-        {hasSubjects && (
-          <div>
-            <label className="text-xs">Subject</label>
-            <Select
-              value={selectedSubject}
-              onValueChange={(val) => {
-                setSelectedSubject(val);
-                setChapterStats([]);
-                setTopicStats([]);
-              }}
-            >
-              <SelectTrigger>
-                <SelectValue placeholder="Select Subject" />
-              </SelectTrigger>
-              <SelectContent>
-                {subjects.map((s) => (
-                  <SelectItem key={s.id} value={s.id}>
-                    {s.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+        <TabsContent value="upload" className="space-y-3">
+          <p className="text-sm text-muted-foreground">Paste analytics JSON (array of rows) to visualize.</p>
+          <textarea
+            className="w-full min-h-[180px] p-2 border rounded"
+            value={jsonInput}
+            onChange={(e) => setJsonInput(e.target.value)}
+            placeholder='[ { "chapter_name": "Ch 1", "topic_name": "Intro", "concept_name": "Basics", "attempt": "May 2024", "question_no": "1", "marks": 5 } ]'
+          />
+          <div className="flex items-center gap-2">
+            <Button type="button" onClick={onUpload}>Load Analytics</Button>
+            {error && <span className="text-sm text-red-600">{error}</span>}
+            {loading && <span className="text-sm text-muted-foreground">Loading from Supabase…</span>}
           </div>
-        )}
-      </div>
+        </TabsContent>
 
-      {/* -------------------- ANALYTICS BODY -------------------- */}
-      {loading ? (
-        <div className="flex items-center gap-2 text-sm">
-          <Loader2 className="h-4 w-4 animate-spin" />
-          Loading analytics…
-        </div>
-      ) : chapterStats.length === 0 ? (
-        <div className="text-xs text-muted-foreground">
-          Select a course → level → group → paper{" "}
-          {hasSubjects && "→ subject"} to see exam analytics.
-        </div>
-      ) : (
-        <>
-          {/* Chapter cards */}
-          <div className="grid grid-cols-3 gap-3">
-            {chapterStats.map((ch) => (
-              <Card
-                key={ch.chapter}
-                className="cursor-pointer hover:shadow-lg transition"
-              >
-                <CardHeader>
-                  <CardTitle className="text-sm">{ch.chapter}</CardTitle>
-                </CardHeader>
-                <CardContent className="text-xs space-y-1">
-                  <div>Questions: {ch.questionCount}</div>
-                  <div>Topics: {ch.topicCount}</div>
-                </CardContent>
-              </Card>
-            ))}
-          </div>
-
-          {/* Heatmap */}
-          <Card className="mt-4">
-            <CardHeader>
-              <CardTitle>Heatmap (Questions × Chapters)</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <ChapterHeatmap chapters={chapterStats} />
-            </CardContent>
-          </Card>
-
-          {/* Topic Frequency */}
-          <Card className="mt-4">
-            <CardHeader>
-              <CardTitle>Topic Frequency</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <TopicFrequencyTable
-                stats={topicStats}
-                onSelectTopicAction={openTopicDrawer}
+        <TabsContent value="analytics">
+          {loading ? (
+            <div className="rounded border bg-muted/30 px-4 py-6 text-sm text-muted-foreground">
+              Loading analytics…
+            </div>
+          ) : !hasData ? (
+            <div className="rounded border bg-muted/30 px-4 py-6 text-sm text-muted-foreground">
+              No analytics loaded. Use the Upload tab first.
+            </div>
+          ) : (
+            <div className="space-y-4">
+              {/* Shared hierarchy selector to choose course / paper / subject context for analytics */}
+              <HierarchySelector
+                courses={courses}
+                levels={levels}
+                groups={groups}
+                papers={papers}
+                subjects={subjects}
+                courseId={selectedCourseId}
+                levelId={selectedLevelId}
+                groupId={selectedGroupId}
+                paperId={selectedPaperId}
+                subjectId={selectedSubjectId}
+                onCourseChange={handleCourseChange}
+                onLevelChange={handleLevelChange}
+                onGroupChange={handleGroupChange}
+                onPaperChange={handlePaperChange}
+                onSubjectChange={handleSubjectChange}
               />
-            </CardContent>
-          </Card>
 
-          {/* AI Recommendations */}
-          <Card className="mt-4">
-            <CardHeader>
-              <CardTitle>AI Study Recommendations</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <AIRecommendations stats={chapterStats} />
-            </CardContent>
-          </Card>
-        </>
-      )}
+              {!selectedSubjectId && !selectedPaperId ? (
+                <div className="rounded border bg-muted/30 px-4 py-6 text-xs text-muted-foreground">
+                  Select a Subject or Paper above to view analytics and run practice/generation.
+                </div>
+              ) : (
+                <div className="rounded border bg-card shadow-sm">
+                  <AnalyticsTable
+                    analyticsData={analyticsData}
+                    chapterTree={analyticsData as any}
+                    subjectId={selectedSubjectId || null}
+                    paperId={selectedPaperId || null}
+                  />
+                </div>
+              )}
+            </div>
+          )}
+        </TabsContent>
 
-      {/* Topic Drawer */}
-      <QuestionDrawer
-        open={drawerOpen}
-        topic={drawerTopic}
-        questions={drawerQuestions}
-        onCloseAction={() => setDrawerOpen(false)}
-      />
+        <TabsContent value="heatmap">
+          {loading ? (
+            <div className="rounded border bg-muted/30 px-4 py-6 text-sm text-muted-foreground">
+              Loading analytics…
+            </div>
+          ) : !hasData ? (
+            <div className="rounded border bg-muted/30 px-4 py-6 text-sm text-muted-foreground">
+              No analytics loaded. Use the Upload tab first.
+            </div>
+          ) : (
+            <div className="rounded border bg-card shadow-sm">
+              <HeatmapPanel data={analyticsData} />
+            </div>
+          )}
+        </TabsContent>
+
+        <TabsContent value="matcher">
+          {loading ? (
+            <div className="rounded border bg-muted/30 px-4 py-6 text-sm text-muted-foreground">
+              Loading analytics…
+            </div>
+          ) : !hasData ? (
+            <div className="rounded border bg-muted/30 px-4 py-6 text-sm text-muted-foreground">
+              Upload analytics data to match with PYP questions.
+            </div>
+          ) : (
+            <div className="rounded border bg-card shadow-sm">
+              <PypAnalyticsMatcher
+                analyticsData={analyticsData}
+                pypData={pypData}
+                mappings={mappings}
+                onMatch={onMatch}
+              />
+            </div>
+          )}
+        </TabsContent>
+      </Tabs>
     </div>
   );
 }
+

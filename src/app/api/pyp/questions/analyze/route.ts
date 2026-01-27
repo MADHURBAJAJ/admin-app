@@ -32,6 +32,7 @@ type QuestionRecord = Pick<
   | "instructions"
   | "subparts"
   | "ai_metadata"
+  | "pyp_paper_id"
 > & { marks?: number | null };
 
 type AnalysisMetadata = {
@@ -152,14 +153,103 @@ JSON FORMAT:
   "summary": "",
   "recommended_study_areas": ["Topic 1", "Topic 2"]
 }
+
 `;
+
 }
+
+function buildAnalysisPromptWithTree(question: QuestionRecord, treeListing: string | null) {
+  const base = buildAnalysisPrompt(question);
+  if (!treeListing) return base;
+
+  return base + `\n\nCHAPTER TREE CONTEXT:\n${treeListing}\n`;
+}
+
+function similarity(a: string, b: string): number {
+  if (!a || !b) return 0;
+  a = a.toLowerCase();
+  b = b.toLowerCase();
+
+  const max = Math.max(a.length, b.length);
+  let same = 0;
+  for (let i = 0; i < Math.min(a.length, b.length); i++) {
+    if (a[i] === b[i]) same++;
+  }
+  return same / max;
+}
+
+async function fetchChapterTreeListingForQuestion(
+  question: QuestionRecord
+): Promise<string | null> {
+  try {
+    // need pyp_paper_id to map to curriculum paper/subject
+    const pypPaperId = (question as any).pyp_paper_id;
+    if (!pypPaperId) return null;
+
+    const { data: pypMeta } = await supabase
+      .from("pyp_papers")
+      .select("paper_id, subject_id")
+      .eq("id", pypPaperId)
+      .maybeSingle();
+
+    if (!pypMeta) return null;
+
+    const curriculumPaperId: string | null = pypMeta.paper_id || null;
+    const curriculumSubjectId: string | null = pypMeta.subject_id || null;
+
+    // load chapters under curriculum
+    let chapterQuery = supabase.from("chapters").select("id, chapter_name");
+    if (curriculumSubjectId) chapterQuery = chapterQuery.eq("subject_id", curriculumSubjectId);
+    else if (curriculumPaperId) chapterQuery = chapterQuery.eq("paper_id", curriculumPaperId);
+
+    const { data: chapterRows } = await chapterQuery;
+    const chapters = chapterRows || [];
+    if (!chapters.length) return null;
+
+    // pick best chapter by fuzzy match against question_text
+    let best: any = null; let bestScore = 0;
+    const qtext = (question.question_text || "").slice(0, 2000);
+    for (const c of chapters) {
+      const score = similarity(qtext, c.chapter_name || "");
+      if (score > bestScore) { bestScore = score; best = c; }
+    }
+
+    // require a modest threshold to avoid noisy matches
+    const threshold = 0.25;
+    if (!best || bestScore < threshold) return null;
+
+    const chapterId = best.id;
+
+    const { data: treeRows } = await supabase
+      .from("chapter_tree")
+      .select("id, parent_id, node_type, title, summary, node_path")
+      .eq("chapter_id", chapterId)
+      .order("node_path", { ascending: true });
+
+    if (!treeRows || treeRows.length === 0) return null;
+
+    // build compact listing — limit to first 200 entries or 1500 chars
+    const lines: string[] = [];
+    for (const r of treeRows.slice(0, 200)) {
+      const t = (r.title || "").replace(/\s+/g, " ").trim();
+      lines.push(`${r.node_path} [${r.node_type}] ${t}`);
+    }
+
+    let listing = lines.join("\n");
+    if (listing.length > 1500) listing = listing.slice(0, 1500) + "...";
+    return `Chapter: ${best.chapter_name} (id:${chapterId})\n${listing}`;
+  } catch (err) {
+    console.error("Failed to build chapter tree listing:", err);
+    return null;
+  }
+}
+
 
 async function fetchQuestion(id: string): Promise<QuestionRecord> {
   const { data, error } = await supabase
     .from("pyp_questions")
     .select(
-      "id, question_number, question_text, core_requirement, instructions, subparts, ai_metadata, marks"
+      "id, question_number, question_text, core_requirement, instructions, subparts, ai_metadata, marks, pyp_paper_id"
     )
     .eq("id", id)
     .single();
@@ -176,6 +266,7 @@ async function fetchQuestion(id: string): Promise<QuestionRecord> {
     instructions: data.instructions,
     subparts: data.subparts,
     ai_metadata: (data.ai_metadata ?? null) as AnalysisMetadata | null,
+    pyp_paper_id: data.pyp_paper_id ?? null,
     marks: data.marks,
   };
 }
@@ -183,7 +274,9 @@ async function fetchQuestion(id: string): Promise<QuestionRecord> {
 async function generateAnalysis(
   question: QuestionRecord
 ): Promise<QuestionAnalysis> {
-  const prompt = buildAnalysisPrompt(question);
+  // include compact chapter_tree context if we can derive it from the question -> paper -> chapters
+  const treeListing = await fetchChapterTreeListingForQuestion(question);
+  const prompt = buildAnalysisPromptWithTree(question, treeListing);
 
   const response = await client.responses.parse({
     model: "gpt-4.1-mini",

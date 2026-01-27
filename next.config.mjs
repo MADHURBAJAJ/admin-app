@@ -2,11 +2,12 @@
 const nextConfig = {
   reactStrictMode: true,
 
+  serverExternalPackages: [
+    "@google-cloud/documentai",
+    "googleapis"
+  ],
   experimental: {
-    serverComponentsExternalPackages: [
-      "@google-cloud/documentai",
-      "googleapis"
-    ],
+    // (other experimental options can go here)
   },
 };
 

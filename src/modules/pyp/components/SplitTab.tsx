@@ -99,6 +99,24 @@ export default function SplitTabManual({ paperId }: SplitTabProps) {
     return lines.slice(from - 1, to).join("\n");
   }, [normalizedRange, lines]);
 
+  const copySelection = async () => {
+    if (!normalizedRange || !selectedText) {
+      toast.error("No selection to copy");
+      return;
+    }
+    const { from, to } = normalizedRange;
+    const payload = selectedText;
+    try {
+      await navigator.clipboard.writeText(payload);
+      toast.success(`Copied selection (${from}–${to})`);
+    } catch (e) {
+      console.error("Failed to copy selection:", e);
+      toast.error("Copy failed");
+    }
+  };
+
+  // (Removed auto question-number detection per request)
+
   // ---------------------------------------------------------
   // LOAD PAPER: reconstructed_text + pdf url
   // ---------------------------------------------------------
@@ -384,6 +402,9 @@ export default function SplitTabManual({ paperId }: SplitTabProps) {
               </Button>
               <Button variant="outline" onClick={clearSelection}>
                 Clear Selection
+              </Button>
+              <Button variant="outline" onClick={copySelection} disabled={!normalizedRange || !selectedText}>
+                Copy Selection
               </Button>
             </div>
 

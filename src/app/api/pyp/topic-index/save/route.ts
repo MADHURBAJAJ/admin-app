@@ -218,7 +218,48 @@ if (!bestMatch || bestScore < threshold) {
     const chapter_id = finalChapter.id;
 
     /* ----------------------------------------------------------
-       5. LOAD EXISTING CANONICAL NAMES UNDER THIS CHAPTER
+       5. TRY TO USE CHAPTER_TREE FOR TOPIC/SUBTOPIC/CONCEPT TAGS
+       If the chapter tree exists for this chapter, derive topic-subtopic-concept
+       triples from the tree and ignore AI-provided topics/subtopics/concepts.
+    ----------------------------------------------------------- */
+    const { data: treeRows, error: treeErr } = await supabase
+      .from("chapter_tree")
+      .select("id, parent_id, node_type, title, node_path")
+      .eq("chapter_id", chapter_id)
+      .order("node_path", { ascending: true });
+
+    if (treeErr) {
+      console.error("[TOPIC-INDEX] chapter_tree load error:", treeErr);
+      // fall through to existing behavior
+    }
+
+    let derivedCombos: { topic: string | null; subtopic: string | null; concept: string | null }[] | null = null;
+
+    if (Array.isArray(treeRows) && treeRows.length > 0) {
+      // Build combos by walking ordered nodes. Keep current topic/subtopic state.
+      let currentTopic: string | null = null;
+      let currentSubtopic: string | null = null;
+      derivedCombos = [];
+
+      for (const r of treeRows) {
+        const type = r.node_type as string;
+        const title = typeof r.title === "string" ? r.title.trim() : null;
+
+        if (type === "topic") {
+          currentTopic = title;
+          currentSubtopic = null;
+        } else if (type === "subtopic") {
+          // If no topic exists yet, treat subtopic as under an implicit topic (null)
+          currentSubtopic = title;
+        } else if (type === "concept") {
+          // create combo for this concept with currentTopic/currentSubtopic
+          derivedCombos.push({ topic: currentTopic, subtopic: currentSubtopic, concept: title });
+        }
+      }
+    }
+
+    /* ----------------------------------------------------------
+       6. LOAD EXISTING CANONICAL NAMES UNDER THIS CHAPTER
     ----------------------------------------------------------- */
     const { data: existingRows, error: existingErr } = await supabase
       .from("exam_topic_index")

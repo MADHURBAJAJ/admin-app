@@ -75,6 +75,17 @@ export async function getPypHierarchy({
       id: p.id,
       name: p.paper_title,
     }));
+  } else if (levelId) {
+    // Some courses (e.g., CA Foundation) do not use groups and have papers directly under a level.
+    const { data: paperRows } = await supabase
+      .from("papers")
+      .select("id, paper_title")
+      .eq("level_id", levelId);
+
+    papers = (paperRows || []).map((p) => ({
+      id: p.id,
+      name: p.paper_title,
+    }));
   }
 
   // ---------------------------------

@@ -92,8 +92,12 @@ export async function POST(req: Request) {
     // ------------------------------------------------------
     // 3️⃣ Build final prompt
     // ------------------------------------------------------
+    // Augment template to enforce PLAIN TEXT output (no Markdown/HTML)
+    const plainTextGuidelines = `\n\nFORMAT REQUIREMENTS (STRICT):\n- Return PLAIN TEXT only. Do NOT use Markdown (no #, ##, ###, **bold**, *italics*), code fences, or HTML tags.\n- Keep headings and labels as simple lines (e.g., FOUNDATION EXAM, Paper - 1 : ACCOUNTING, Date, Time Allowed, Maximum Marks).\n- For questions, use plain numbering like: Q1., Q2., Q3.; subparts as (a), (b), (c).\n- Preserve the original wording as closely as possible; do not paraphrase.\n- Keep lists as simple lines starting with '-' if needed, but avoid any Markdown-specific syntax.\n- Ensure the entire output is plain text suitable for downstream OCR editing and splitting.`;
+
     const finalPrompt =
       (template.system_prompt || "") +
+      plainTextGuidelines +
       "\n\n" +
       template.user_prompt.replace("{{extracted_text}}", pyp.raw_text);
 
@@ -107,7 +111,7 @@ export async function POST(req: Request) {
       input: finalPrompt,
     });
 
-    const reconstructedText = aiResponse.output_text ?? "";
+  const reconstructedText = aiResponse.output_text ?? "";
 
 
     if (!reconstructedText || reconstructedText.length < 50) {
@@ -117,12 +121,35 @@ export async function POST(req: Request) {
     console.log("✅ AI reconstruction received. Length:", reconstructedText.length);
 
     // ------------------------------------------------------
-    // 5️⃣ Save reconstructed output
+    // 5️⃣ Clean to PLAIN TEXT (strip Markdown/HTML) and save
     // ------------------------------------------------------
+    const toPlainText = (md: string) => {
+      let text = md;
+      // Remove code fences and language hints
+      text = text.replace(/```[\s\S]*?```/g, (block) => block.replace(/```[a-zA-Z]*\n?|```/g, ""));
+      // Strip HTML tags
+      text = text.replace(/<[^>]+>/g, "");
+      // Strip Markdown headings (#, ##, ### ...) at line starts
+      text = text.replace(/^\s{0,3}#{1,6}\s+/gm, "");
+      // Strip bold/italic markers
+      text = text.replace(/\*\*([^*]+)\*\*/g, "$1");
+      text = text.replace(/\*([^*]+)\*/g, "$1");
+      text = text.replace(/__([^_]+)__/g, "$1");
+      text = text.replace(/_([^_]+)_/g, "$1");
+      // Convert markdown horizontal rules or separators
+      text = text.replace(/^\s*-{3,}\s*$/gm, "");
+      // Normalize bullet list markers: keep '-' as plain dash
+      text = text.replace(/^\s*[-*]\s+/gm, "- ");
+      // Collapse excessive blank lines
+      text = text.replace(/\n{3,}/g, "\n\n");
+      return text.trim();
+    };
+
+    const cleanedText = toPlainText(reconstructedText);
     const { error: saveErr } = await supabase
       .from("pyp_papers")
       .update({
-        reconstructed_text: reconstructedText,
+        reconstructed_text: cleanedText,
         reconstructed_status: "DONE",
         reconstructed_log: "Auto reconstruction completed successfully",
         reconstructed_at: new Date().toISOString(),

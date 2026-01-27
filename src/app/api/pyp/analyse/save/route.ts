@@ -13,7 +13,8 @@ export async function POST(req: Request) {
       paper_id,
       subject_id,
       analysis_text,
-      topics_json
+      topics_json,
+      concept_snippets
     } = await req.json();
 
     const { data, error } = await supabase
@@ -24,7 +25,8 @@ export async function POST(req: Request) {
           paper_id,
           subject_id,
           analysis_text,
-          topics_json, // NOW ONLY contains topics/subtopics/concepts
+          topics_json, // topics/subtopics/concepts
+          concept_snippets, // new field for extracted snippets
           updated_at: new Date()
         },
         { onConflict: "question_id" }

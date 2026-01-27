@@ -1,0 +1,71 @@
+import { createClient } from "@supabase/supabase-js";
+
+const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
+const supabaseServiceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY!;
+
+if (!supabaseUrl || !supabaseServiceRoleKey) {
+  throw new Error("Missing SUPABASE env vars. Set NEXT_PUBLIC_SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY.");
+}
+
+const supabase = createClient(supabaseUrl, supabaseServiceRoleKey);
+
+async function main() {
+  // 1. Fetch all generated rows with node_id
+  const { data: generated, error } = await supabase
+    .from("pyp_generated_questions")
+    .select("node_id")
+    .not("node_id", "is", null);
+
+  if (error) throw error;
+  if (!generated?.length) {
+    console.log("No generated rows found with node_id.");
+    return;
+  }
+
+  let totalNodeUpdates = 0;
+
+  for (const row of generated) {
+    const { node_id } = row;
+    if (!node_id) continue;
+
+    // 2. Get node name from chapter_tree
+    const { data: nodeData, error: nodeErr } = await supabase
+      .from("chapter_tree")
+      .select("title")
+      .eq("id", node_id)
+      .single();
+
+    if (nodeErr || !nodeData?.title) {
+      console.error("[backfillAnalyticsNodeId] Could not find node name for node_id", node_id);
+      continue;
+    }
+    const nodeName = nodeData.title;
+
+    // 3. Update analytics_questions.concept_id where concept_name matches nodeName and concept_id is null
+    const { data: updated, error: updErr } = await supabase
+      .from("analytics_questions")
+      .update({ concept_id: [node_id] })
+      .ilike("concept_name", nodeName)
+      .is("concept_id", null)
+      .select("id");
+
+    if (updErr) {
+      console.error("[backfillAnalyticsNodeId] node_id update error", {
+        node_id,
+        nodeName,
+        error: updErr,
+      });
+    } else if (Array.isArray(updated)) {
+      totalNodeUpdates += updated.length;
+    }
+  }
+
+  console.log("[backfillAnalyticsNodeId] Done.", {
+    totalNodeUpdates,
+  });
+}
+
+main().catch((err) => {
+  console.error("Script failed:", err);
+  process.exit(1);
+});

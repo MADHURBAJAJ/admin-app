@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
+import { Copy } from "lucide-react";
 import { supabase } from "@/lib/supabaseClient";
 
 import {
@@ -62,6 +63,7 @@ export default function ChapterList({
   );
 
   const [items, setItems] = useState<Chapter[]>(sorted);
+  const [copiedId, setCopiedId] = useState<string | null>(null);
   const [draggingId, setDraggingId] = useState<string | null>(null);
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -348,6 +350,30 @@ export default function ChapterList({
   /* -------------------------------------------------------
      RENDER NODE (recursive)
   ------------------------------------------------------- */
+  // Helper: format chapter tree as outline
+  type TreeNode = {
+    id: string;
+    parent_id: string | null;
+    node_type?: string;
+    title: string;
+    summary?: string;
+    short_explanation?: string;
+    node_path?: string;
+  };
+  const formatTree = (nodes: TreeNode[], parentId: string | null = null, level: number = 0): string => {
+    let text = "";
+    nodes
+      .filter((n: TreeNode) => n.parent_id === parentId)
+      .sort((a: TreeNode, b: TreeNode) => (a.node_path || "").localeCompare(b.node_path || ""))
+      .forEach((n: TreeNode) => {
+        text += `${"  ".repeat(level)}- ${n.node_type?.toUpperCase?.() || "NODE"}: ${n.title}\n`;
+        if (n.summary) text += `${"  ".repeat(level + 1)}Summary: ${n.summary}\n`;
+        if (n.short_explanation) text += `${"  ".repeat(level + 1)}Explanation: ${n.short_explanation}\n`;
+        text += formatTree(nodes, n.id, level + 1);
+      });
+    return text;
+  };
+
   const renderNodes = (parentId: string | null, level = 0, prefix = "") =>
     items
       .filter((c) => c.parent_id === parentId)
@@ -357,6 +383,8 @@ export default function ChapterList({
         const isOpen = !collapsed[c.id];
         const isEditing = editingId === c.id;
 
+        // Helper: build indented chapter name
+        const indentedName = `${'  '.repeat(level)}${c.chapter_name}`;
         return (
           <div key={c.id}>
             <li
@@ -407,7 +435,38 @@ export default function ChapterList({
                       onChange={(e) => setEditName(e.target.value)}
                     />
                   ) : (
-                    <p className="font-medium">{numberPrefix}. {c.chapter_name}</p>
+                    <div className="flex items-center gap-2">
+                      <p className="font-medium">{numberPrefix}. {c.chapter_name}</p>
+                      <button
+                        className="text-gray-400 hover:text-gray-700 transition"
+                        title="Copy chapter name and tree"
+                        onClick={async (e) => {
+                          e.preventDefault();
+                          try {
+                            let textToCopy = indentedName;
+                            if (treeExists[c.id]) {
+                              // Fetch tree nodes for this chapter
+                              const { data: nodes, error } = await supabase
+                                .from("chapter_tree")
+                                .select("id, parent_id, node_type, title, summary, short_explanation, node_path")
+                                .eq("chapter_id", c.id);
+                              if (!error && nodes && nodes.length > 0) {
+                                textToCopy = `CHAPTER: ${c.chapter_name}\n\n` + formatTree(nodes);
+                              }
+                            }
+                            await navigator.clipboard.writeText(textToCopy);
+                            setCopiedId(c.id);
+                            setTimeout(() => setCopiedId((prev) => (prev === c.id ? null : prev)), 1200);
+                          } catch {}
+                        }}
+                      >
+                        {copiedId === c.id ? (
+                          <span className="text-green-600 text-xs">Copied!</span>
+                        ) : (
+                          <Copy size={16} />
+                        )}
+                      </button>
+                    </div>
                   )}
                 </div>
 
@@ -521,6 +580,55 @@ export default function ChapterList({
   /* -------------------------------------------------------
      MAIN RENDER
   ------------------------------------------------------- */
+  // Helper: format all chapters (with or without tree)
+  const formatAllChapters = async (withTree: boolean = false, onlyIds: string[] = []): Promise<string> => {
+    let text = '';
+    // If onlyIds is provided, filter items to those ids (in their original order)
+    const filtered = onlyIds.length ? items.filter(c => onlyIds.includes(c.id)) : [];
+    for (let i = 0; i < filtered.length; i++) {
+      const c = filtered[i];
+      const numberPrefix = (() => {
+        // Find the prefix as in renderNodes
+        let prefix = '';
+        let parent: Chapter | null = c.parent_id ? items.find(x => x.id === c.parent_id) || null : null;
+        let stack: number[] = [];
+        let current: Chapter = c;
+        while (parent) {
+          const p = parent; // non-nullable for this iteration
+          const siblings = items.filter(x => x.parent_id === p.parent_id);
+          const idx = siblings.findIndex(x => x.id === p.id);
+          stack.unshift(idx + 1);
+          current = p;
+          if (p.parent_id) {
+            const nextParent = items.find(x => x.id === p.parent_id) || null;
+            parent = nextParent;
+          } else {
+            parent = null;
+          }
+        }
+        const siblings = items.filter(x => x.parent_id === c.parent_id);
+        const idx = siblings.findIndex(x => x.id === c.id);
+        stack.push(idx + 1);
+        return stack.join('.');
+      })();
+      text += `${'  '.repeat(c.level)}${numberPrefix}. ${c.chapter_name}\n`;
+      if (withTree && treeExists[c.id]) {
+        // Fetch tree nodes for this chapter
+        const { data: nodes, error } = await supabase
+          .from("chapter_tree")
+          .select("id, parent_id, node_type, title, summary, short_explanation, node_path")
+          .eq("chapter_id", c.id);
+        if (!error && nodes && nodes.length > 0) {
+          text += formatTree(nodes as TreeNode[], null, 1); // indent tree under chapter
+        }
+      }
+    }
+    return text;
+  };
+
+  // State for top copy button
+  const [copyingAll, setCopyingAll] = useState<'none' | 'plain' | 'tree' | 'done-plain' | 'done-tree'>('none');
+
   return (
     <div className="mt-4 border-t pt-3">
       <div className="flex justify-between items-center">
@@ -539,6 +647,47 @@ export default function ChapterList({
             {selectedIds.length ? "Deselect All" : "Select All"}
           </button>
         </h3>
+
+        <div className="flex items-center gap-2">
+          <button
+            className="text-xs px-2 py-1 border rounded bg-white hover:bg-gray-50"
+            onClick={async () => {
+              if (!selectedIds.length) {
+                setCopyingAll('none');
+                alert('Please select at least one chapter to copy.');
+                return;
+              }
+              setCopyingAll('plain');
+              const text = await formatAllChapters(false, selectedIds);
+              await navigator.clipboard.writeText(text);
+              setCopyingAll('done-plain');
+              setTimeout(() => setCopyingAll('none'), 1200);
+            }}
+            disabled={copyingAll !== 'none'}
+            title="Copy selected chapter names with indent"
+          >
+            {copyingAll === 'plain' ? 'Copying…' : copyingAll === 'done-plain' ? 'Copied!' : 'Copy Selected'}
+          </button>
+          <button
+            className="text-xs px-2 py-1 border rounded bg-green-50 hover:bg-green-100 text-green-700"
+            onClick={async () => {
+              if (!selectedIds.length) {
+                setCopyingAll('none');
+                alert('Please select at least one chapter to copy.');
+                return;
+              }
+              setCopyingAll('tree');
+              const text = await formatAllChapters(true, selectedIds);
+              await navigator.clipboard.writeText(text);
+              setCopyingAll('done-tree');
+              setTimeout(() => setCopyingAll('none'), 1200);
+            }}
+            disabled={copyingAll !== 'none'}
+            title="Copy selected chapters with tree"
+          >
+            {copyingAll === 'tree' ? 'Copying…' : copyingAll === 'done-tree' ? 'Copied!' : 'Copy Selected + Trees'}
+          </button>
+        </div>
 
         {selectedIds.length > 0 && (
           <button

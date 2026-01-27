@@ -45,7 +45,7 @@ interface TreeEditorProps {
   paperId?: string;
 }
 
-export default function TreeEditor({ chapterId, chapterName, subjectId, }: TreeEditorProps) {
+export default function TreeEditor({ chapterId, chapterName, subjectId, paperId }: TreeEditorProps) {
   const [nodes, setNodes] = useState<TreeNode[]>([]);
   const [loading, setLoading] = useState(true);
   const [savingOrder, setSavingOrder] = useState(false);
@@ -57,6 +57,7 @@ export default function TreeEditor({ chapterId, chapterName, subjectId, }: TreeE
   const [editTitle, setEditTitle] = useState("");
   const [editSummary, setEditSummary] = useState("");
   const [editShortExplanation, setEditShortExplanation] = useState("");
+  const [editNodeType, setEditNodeType] = useState<NodeType>("topic");
 
   const [jsonModalOpen, setJsonModalOpen] = useState(false);
   const [subjectName, setSubjectName] = useState<string>("");
@@ -224,6 +225,7 @@ export default function TreeEditor({ chapterId, chapterName, subjectId, }: TreeE
     setEditTitle(node.title);
     setEditSummary(node.summary);
     setEditShortExplanation(node.short_explanation ?? "");
+    setEditNodeType(node.node_type); // Include node_type in editing state
   };
 
   const saveEdit = async (id: string) => {
@@ -233,6 +235,7 @@ export default function TreeEditor({ chapterId, chapterName, subjectId, }: TreeE
         title: editTitle,
         summary: editSummary,
         short_explanation: editShortExplanation,
+        node_type: editNodeType, // Save updated node_type
       })
       .eq("id", id);
 
@@ -249,6 +252,7 @@ export default function TreeEditor({ chapterId, chapterName, subjectId, }: TreeE
               title: editTitle,
               summary: editSummary,
               short_explanation: editShortExplanation,
+              node_type: editNodeType, // Update node_type in state
             }
           : n
       )
@@ -394,24 +398,49 @@ export default function TreeEditor({ chapterId, chapterName, subjectId, }: TreeE
   };
 
   const clearEntireTree = async () => {
-  if (!confirm("Are you sure? This will delete ALL topics, subtopics, and concepts in this chapter.")) {
-    return;
-  }
+    if (!confirm("Are you sure? This will delete ALL topics, subtopics, and concepts in this chapter.")) {
+      return;
+    }
 
-  const { error } = await supabase
-    .from("chapter_tree")
-    .delete()
-    .eq("chapter_id", chapterId);
+    try {
+      // Mark all mappings referencing any deleted node as orphaned
+      const nodeIds = nodes.map((n) => n.id);
+      const { error: orphanError } = await supabase
+        .from("pyp_question_mappings")
+        .update({ orphaned: true })
+        .or(
+          [
+            `chapter_tree_topic_id.in.(${nodeIds.join(",")})`,
+            `chapter_tree_subtopic_id.in.(${nodeIds.join(",")})`,
+            `chapter_tree_concept_id.in.(${nodeIds.join(",")})`
+          ].join(",")
+        );
 
-  if (error) {
-    console.error("Clear tree error:", error);
-    alert("Failed to clear tree.");
-    return;
-  }
+      if (orphanError) {
+        console.error("Failed to mark mappings as orphaned:", orphanError);
+        alert("Failed to mark related mappings as orphaned.");
+        return;
+      }
 
-  setNodes([]);
-  alert("Tree cleared successfully.");
-};
+      // Delete the chapter tree
+      const { error } = await supabase
+        .from("chapter_tree")
+        .delete()
+        .eq("chapter_id", chapterId);
+
+      if (error) {
+        console.error("Clear tree error:", error);
+        alert("Failed to clear tree.");
+        return;
+      }
+
+      setNodes([]);
+      alert("Tree cleared successfully. Related mappings have been marked as orphaned. Please review and remap.");
+    } catch (err) {
+      console.error("Unexpected error during tree deletion:", err);
+      alert("An unexpected error occurred.");
+    }
+  };
 
 const buildNodeText = (node: TreeNode, level = 0): string => {
   const indent = "  ".repeat(level);
@@ -546,6 +575,23 @@ const buildFullTreeText = (): string => {
                         )}
                       </>
                     )}
+
+                    {/* NODE TYPE DROPDOWN */}
+                    {isEditing ? (
+                      <select
+                        value={editNodeType}
+                        onChange={(e) =>
+                          setEditNodeType(e.target.value as NodeType)
+                        }
+                        className="border p-1 rounded text-sm w-full mt-1"
+                      >
+                        <option value="topic">Topic</option>
+                        <option value="subtopic">Subtopic</option>
+                        <option value="concept">Concept</option>
+                      </select>
+                    ) : (
+                      <span className="text-xs text-gray-500">{n.node_type}</span>
+                    )}
                   </div>
                 </div>
 
@@ -641,13 +687,18 @@ const buildFullTreeText = (): string => {
     <div className="p-4 space-y-4">
       <div className="flex items-center justify-between">
         <Breadcrumbs
-  crumbs={[
-    { label: "Home", href: "/subjects" },
-    { label: "Chapters", href: `/chapters?subject_id=${subjectId}` },
-    { label: chapterName || "Chapter" },
-    { label: "Tree" }
-  ]}
-/>
+          crumbs={[
+            { label: "Home", href: "/subjects" },
+            // Prefer subject route; fallback to paper route; final fallback plain /chapters
+            subjectId
+              ? { label: "Chapters", href: `/chapters?subject_id=${subjectId}` }
+              : paperId
+              ? { label: "Chapters", href: `/chapters?paper_id=${paperId}` }
+              : { label: "Chapters", href: "/chapters" },
+            { label: chapterName || "Chapter" },
+            { label: "Tree" },
+          ]}
+        />
 
         <div>
           <h2 className="text-lg font-semibold flex items-center gap-2">

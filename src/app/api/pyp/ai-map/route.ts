@@ -438,35 +438,45 @@ export async function POST(req: Request) {
       // INSERT tree-node mappings (only if we have tree + teachingPaperId)
       // --------------------------------------------------
       if (teachingPaperId && validNodeIds.size > 0) {
+        // Store all node IDs in each mapping row for robust lookups
         const mappings: any[] = [];
 
+        // Topic mapping
         if (topic?.id && validNodeIds.has(topic.id)) {
           mappings.push({
             paper_id: teachingPaperId,
             pyp_question_id: q.id,
-            chapter_tree_node_id: topic.id,
+            chapter_tree_topic_id: topic.id,
+            chapter_tree_subtopic_id: safeSubs[0]?.id || null,
+            chapter_tree_concept_id: safeCons[0]?.id || null,
             relation_type: "topic",
             weight: topic.weight ?? 1,
             source: "ai_v4.7",
           });
         }
 
+        // Subtopic mappings
         safeSubs.forEach((s: any) =>
           mappings.push({
             paper_id: teachingPaperId,
             pyp_question_id: q.id,
-            chapter_tree_node_id: s.id,
+            chapter_tree_topic_id: topic?.id || null,
+            chapter_tree_subtopic_id: s.id,
+            chapter_tree_concept_id: safeCons[0]?.id || null,
             relation_type: "subtopic",
             weight: s.weight ?? 1,
             source: "ai_v4.7",
           })
         );
 
+        // Concept mappings
         safeCons.forEach((c: any) =>
           mappings.push({
             paper_id: teachingPaperId,
             pyp_question_id: q.id,
-            chapter_tree_node_id: c.id,
+            chapter_tree_topic_id: topic?.id || null,
+            chapter_tree_subtopic_id: safeSubs[0]?.id || null,
+            chapter_tree_concept_id: c.id,
             relation_type: "concept",
             weight: c.weight ?? 1,
             source: "ai_v4.7",

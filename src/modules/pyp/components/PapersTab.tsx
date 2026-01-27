@@ -12,7 +12,7 @@ import {
   SelectItem,
 } from "@/components/ui/select";
 
-import { Loader2 } from "lucide-react";
+import { Loader2, Trash2 } from "lucide-react";
 
 type SimpleItem = { id: string; name: string };
 
@@ -62,6 +62,7 @@ export default function PapersTab(props: PapersTabProps) {
 
   const [uploadedPapers, setUploadedPapers] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
 
   const loadPapers = async () => {
     setLoading(true);
@@ -85,6 +86,33 @@ export default function PapersTab(props: PapersTabProps) {
     }
 
     setLoading(false);
+  };
+
+  const deletePaper = async (id: string) => {
+    if (!id) return;
+    const ok = window.confirm("Delete this PDF and its data? Type DELETE_PYP in the next prompt to confirm.");
+    if (!ok) return;
+    const confirmStr = window.prompt("Type DELETE_PYP to confirm full deletion (PDF + AI outputs + record)");
+    if (confirmStr !== "DELETE_PYP") return;
+    setDeletingId(id);
+    try {
+      const res = await fetch("/api/pyp/delete", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id, delete_pdf: true, confirm: "DELETE_PYP" }),
+      });
+      const json = await res.json();
+      if (!json.success) throw new Error(json.error || "Delete failed");
+      // Remove locally and then refresh server list
+      setUploadedPapers((prev) => (Array.isArray(prev) ? prev.filter((p) => p.id !== id) : prev));
+      await loadPapers();
+      alert("Deleted PDF and associated data.");
+    } catch (err: any) {
+      console.error(err);
+      alert("Failed to delete: " + err.message);
+    } finally {
+      setDeletingId(null);
+    }
   };
 
   return (
@@ -186,6 +214,26 @@ export default function PapersTab(props: PapersTabProps) {
                     onClick={() => onMapPaperAction(p.id)}
                   >
                     Map
+                  </Button>
+
+                  {/* DELETE PDF BUTTON */}
+                  <Button
+                    size="sm"
+                    variant="destructive"
+                    onClick={() => deletePaper(p.id)}
+                    disabled={deletingId === p.id}
+                  >
+                    {deletingId === p.id ? (
+                      <>
+                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                        Deleting...
+                      </>
+                    ) : (
+                      <>
+                        <Trash2 className="mr-2 h-4 w-4" />
+                        Delete
+                      </>
+                    )}
                   </Button>
                 </div>
               </div>

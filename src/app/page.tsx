@@ -1,37 +1,36 @@
+
 "use client";
+
+import React from "react";
+import MappingDebug from "@/modules/pyp/components/MappingDebug";
 
 import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
+import Link from "next/link";
 
 export default function HomePage() {
   const router = useRouter();
 
-  const cards = [
-    {
-      title: "🎓 Manage Courses",
-      description: "Add or edit courses and define their hierarchy (Groups, Papers).",
-      link: "/courses",
-      color: "from-blue-500 to-blue-700",
-    },
-    {
-      title: "🧩 Manage Levels",
-      description: "Add levels like Foundation, Intermediate, Final for each course.",
-      link: "/levels",
-      color: "from-teal-500 to-cyan-600",
-    },
-    {
-      title: "📘 Manage Subjects",
-      description: "Add subjects manually or generate them using AI.",
-      link: "/subjects",
-      color: "from-green-500 to-emerald-600",
-    },
-    {
-      title: "🤖 AI Tools",
-      description: "Auto-generate course structures, groups, papers, and subjects using AI.",
-      link: "/aitools",
-      color: "from-purple-500 to-indigo-600",
-    },
-  ];
+
+
+
+  // Fetch orphaned mappings count (pseudo-code, replace with real fetch in production)
+  const [orphanedCount, setOrphanedCount] = React.useState<number>(0);
+  React.useEffect(() => {
+    // TODO: Replace with real API call to fetch count of orphaned mappings
+    fetch("/api/pyp/orphaned-mappings/count")
+      .then((res) => res.json())
+      .then((data) => setOrphanedCount(data.count || 0));
+  }, []);
+
+
+  const pendingTasks = [];
+  if (orphanedCount > 0) {
+    pendingTasks.push({
+      label: `Remap orphaned PYP questions (${orphanedCount})`,
+      path: "/pyp/orphaned-mappings"
+    });
+  }
 
   return (
     <main className="min-h-screen bg-linear-to-br from-gray-50 to-gray-100 flex flex-col items-center py-10">
@@ -39,20 +38,40 @@ export default function HomePage() {
         Curriculum Admin Dashboard
       </h1>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-2 gap-8 w-full max-w-5xl px-6">
-        {cards.map((card, i) => (
-          <motion.div
-            key={i}
-            whileHover={{ scale: 1.05 }}
-            whileTap={{ scale: 0.98 }}
-            className={`cursor-pointer p-6 rounded-2xl shadow-md text-white bg-linear-to-br ${card.color}`}
-            onClick={() => router.push(card.link)}
-          >
-            <h2 className="text-2xl font-semibold mb-2">{card.title}</h2>
-            <p className="text-sm opacity-90 leading-relaxed">{card.description}</p>
-          </motion.div>
-        ))}
+      {/* Debug: Show first 10 mappings */}
+      <div className="w-full max-w-3xl mb-8">
+        <MappingDebug />
       </div>
+
+      {/* Pending Tasks UI */}
+      <div className="w-full max-w-3xl mb-8">
+        <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-4 mb-4">
+          <h2 className="text-lg font-semibold text-yellow-800 mb-2">
+            Pending Tasks
+          </h2>
+          {pendingTasks.length > 0 ? (
+            <ul className="list-disc pl-6">
+              {pendingTasks.map((task, idx) => (
+                <li key={idx} className="mb-1">
+                  <Link
+                    href={task.path}
+                    className="text-blue-700 underline hover:text-blue-900"
+                  >
+                    {task.label}
+                  </Link>
+                  <span className="ml-2 text-xs text-gray-500">
+                    ({task.path})
+                  </span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <div className="text-gray-600">No pending tasks. (0)</div>
+          )}
+        </div>
+      </div>
+
+
 
       <footer className="mt-12 text-gray-400 text-sm">
         Built with ❤️ by Admin App · {new Date().getFullYear()}
