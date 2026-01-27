@@ -124,6 +124,41 @@ export default function AnalyticsTable({
     setOpenAttempt({ attempt, scope: 'chapter', chapter, items, totalMarks });
   }
 
+  // Fetch chapter_tree rows for a specific analytics chapter (by matching chapter_name) and open the chapter-tree modal
+  async function openChapterTreeForAnalyticsChapter(chapterName: string) {
+    const normName = normalizeChapterName(chapterName || "");
+    const match = Array.isArray(analyticsData)
+      ? analyticsData.find((c: any) => normalizeChapterName(c.chapter_name) === normName)
+      : null;
+    console.log('[AnalyticsTable][openChapterTreeForAnalyticsChapter] match:', match?.id || match?.chapter_id || null);
+    if (match && (match.id || match.chapter_id)) {
+      const chapterId = match.chapter_id || match.id;
+      try {
+        const { data, error } = await supabase
+          .from('chapter_tree')
+          .select('*')
+          .eq('chapter_id', chapterId);
+        const rows = (data || []) as any[];
+        console.log('[AnalyticsTable][openChapterTreeForAnalyticsChapter] fetched rows count', rows.length);
+        console.log('[AnalyticsTable][openChapterTreeForAnalyticsChapter] sample rows', rows.slice(0,5));
+        if (!error && Array.isArray(rows) && rows.length > 0) {
+          const tree = buildChapterTreeFromRows(rows);
+          console.log('[AnalyticsTable][openChapterTreeForAnalyticsChapter] built tree roots', tree.length);
+          setSelectedChapterTreeNodes(tree);
+        } else {
+          setSelectedChapterTreeNodes([]);
+        }
+      } catch (e) {
+        console.warn('[AnalyticsTable][openChapterTreeForAnalyticsChapter] error', e);
+        setSelectedChapterTreeNodes([]);
+      }
+    } else {
+      console.warn('[AnalyticsTable][openChapterTreeForAnalyticsChapter] no matching analytics chapter found');
+      setSelectedChapterTreeNodes([]);
+    }
+    setOpenGenerator(prev => prev ? { ...prev, loading: false, error: 'Could not resolve node in chapter tree. Please pick the correct node from the chapter tree.', showChapterTreeModal: true } : prev);
+  }
+
   function openAttemptViewerForTopic(chapter: AnalyticsJson, topic: AnalyticsJson['topics'][number], attempt: string) {
     const key = normalizeAttemptKey(attempt);
     const items: Array<{ question: any; concept: any; topic: any; chapter: any }> = [];
@@ -427,14 +462,21 @@ export default function AnalyticsTable({
         possibleNodes: Array.isArray(json?.possibleNodes) ? json.possibleNodes.map((n: any) => ({ id: n.id, title: n.title, node_type: n.node_type })) : undefined,
       });
       if (!res.ok || !json?.success) {
-        // If node resolution failed, open chapter tree modal for manual mapping
+        // If node resolution failed, try to open the chapter-tree for the same chapter so the user can map manually
         if (json?.error === 'NODE_RESOLUTION_FAILED') {
-          setOpenGenerator(prev => prev ? {
-            ...prev,
-            loading: false,
-            error: 'Could not resolve node in chapter tree. Please pick the correct node from the chapter tree.',
-            showChapterTreeModal: true,
-          } : null);
+          // attempt to fetch DB chapter_tree for this analytics chapter and open modal
+          try {
+            const chapterNameToOpen = chapter_name;
+            await openChapterTreeForAnalyticsChapter(chapterNameToOpen);
+          } catch (e) {
+            // fallback: still open modal but without preloaded DB nodes
+            setOpenGenerator(prev => prev ? ({
+              ...prev,
+              loading: false,
+              error: 'Could not resolve node in chapter tree. Please pick the correct node from the chapter tree.',
+              showChapterTreeModal: true,
+            }) : null);
+          }
         } else if (json?.possibleNodes && Array.isArray(json.possibleNodes) && json.possibleNodes.length > 0) {
           setOpenGenerator(prev => prev ? { ...prev, loading: false, error: json?.error || 'Generation failed.', possibleNodes: json.possibleNodes, showNodePicker: true } : null);
         } else {
