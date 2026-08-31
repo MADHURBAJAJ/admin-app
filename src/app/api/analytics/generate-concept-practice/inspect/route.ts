@@ -3,7 +3,16 @@ import { supabaseServer as supabase } from "@/lib/supabaseServer";
 
 function normalizeAttemptLabel(label: string | null | undefined): string {
   if (!label) return "";
-  return String(label).trim().toLowerCase().replace(/\s+/g, " ");
+  return String(label)
+    .trim()
+    .toLocaleLowerCase()
+    .replace(/[._,]/g, " ")
+    .replace(/[\-/]+/g, " ")
+    .replace(/\battempt\b|\bsession\b|\bexam\b/g, " ")
+    .replace(/\bsept\b/g, "september")
+    .replace(/\bsep\b/g, "september")
+    .replace(/\s+/g, " ")
+    .trim();
 }
 
 export async function POST(req: Request) {
@@ -36,8 +45,6 @@ export async function POST(req: Request) {
       const exact = list.filter((p) => normalizeAttemptLabel(p.attempt_label) === targetAttempt);
       if (exact.length > 0) {
         paperIdToUse = exact[0].id;
-      } else if (list.length > 0) {
-        paperIdToUse = list[0].id;
       }
 
       if (!paperIdToUse) {
@@ -60,8 +67,6 @@ export async function POST(req: Request) {
       const exact = list.filter((p) => normalizeAttemptLabel(p.attempt_label) === targetAttempt);
       if (exact.length > 0) {
         paperIdToUse = exact[0].id;
-      } else if (list.length > 0) {
-        paperIdToUse = list[0].id;
       }
 
       if (!paperIdToUse) {

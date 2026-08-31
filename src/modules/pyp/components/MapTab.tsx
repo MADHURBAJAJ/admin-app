@@ -1157,6 +1157,7 @@ console.log("TOPIC INDEX PAYLOAD", {
                                         topic_id: arr[i].topic_id ?? null,
                                         subtopic_id: arr[i].subtopic_id ?? null,
                                         concept_id: arr[i].concept_id ?? null,
+                                        practice_question: arr[i].practice_question ?? null,
                                       };
                                       // attach node_id if user applied a suggestion (for concept)
                                       const sel = mappingSelections[q.id] && mappingSelections[q.id][ch] && mappingSelections[q.id][ch][i];
@@ -1189,7 +1190,14 @@ console.log("TOPIC INDEX PAYLOAD", {
                                     console.error("Save mappings error:", j);
                                     toast.error(j.error || "Failed to save mappings");
                                   } else {
-                                    toast.success("Mappings saved (saved/skipped available in console)");
+                                    const practiceSaved = Array.isArray(j?.results?.practice_saved)
+                                      ? j.results.practice_saved.length
+                                      : 0;
+                                    toast.success(
+                                      practiceSaved > 0
+                                        ? `Mappings saved; ${practiceSaved} practice question${practiceSaved === 1 ? "" : "s"} added`
+                                        : "Mappings saved"
+                                    );
                                     console.log("Save mappings response:", j);
                                     // mark analysis cache saved flag
                                     setAnalysisCache((prev) => ({

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { supabase } from "@/lib/supabaseClient";
 import {
   Plus,
@@ -12,6 +12,10 @@ import {
   Sparkles,
 } from "lucide-react";
 import Link from "next/link";
+import RationalNumbersDiscoveryGame from "@/components/activities/RationalNumbersDiscoveryGame";
+import RepeatingDecimalsGame from "@/components/activities/RepeatingDecimalsGame";
+import EquivalentRationalNumbersGame from "@/components/activities/equivalent-fractions/EquivalentRationalNumbersGame";
+import { getConceptActivities, type ActivityDeckId } from "@/components/activities/activityCatalog";
 
 type ContentType =
   | "example"
@@ -43,6 +47,10 @@ export default function ConceptContentEditorClient({
   const [newContentOpen, setNewContentOpen] = useState(false);
   const [localConcept, setLocalConcept] = useState(concept);
   const [explanationLoading, setExplanationLoading] = useState(false);
+  const [activeTab, setActiveTab] = useState<"content" | "activities">("content");
+  const [selectedActivity, setSelectedActivity] = useState({ label: "Fraction patterns", step: 0, revision: 0 });
+  const [activityDeck, setActivityDeck] = useState<ActivityDeckId>("rational");
+  const activitySlideRef = useRef<HTMLDivElement | null>(null);
  
 
 
@@ -429,6 +437,26 @@ export default function ConceptContentEditorClient({
         </Link>
       </div>
 
+      <div className="flex gap-1 rounded-xl border bg-gray-50 p-1">
+        <button
+          type="button"
+          onClick={() => setActiveTab("content")}
+          className={`rounded-lg px-4 py-2 text-sm font-semibold transition ${activeTab === "content" ? "bg-white text-indigo-700 shadow-sm" : "text-gray-600 hover:text-gray-900"}`}
+        >
+          Content
+        </button>
+        <button
+          type="button"
+          onClick={() => setActiveTab("activities")}
+          className={`rounded-lg px-4 py-2 text-sm font-semibold transition ${activeTab === "activities" ? "bg-white text-indigo-700 shadow-sm" : "text-gray-600 hover:text-gray-900"}`}
+        >
+          Activities
+        </button>
+      </div>
+
+      {activeTab === "content" ? (
+        <>
+
       {/* ADD CONTENT BAR (INLINE) */}
       <div className="flex flex-wrap items-center gap-2 mt-2">
         <button
@@ -777,6 +805,58 @@ export default function ConceptContentEditorClient({
               </div>
             </div>
           </div>
+        </div>
+      )}
+        </>
+      ) : /rational\s+numbers?/i.test(String(localConcept.title || "")) ? (
+        <div className="space-y-5">
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {getConceptActivities(String(localConcept.title || "")).map((activity, index) => {
+              const activeClasses = activity.accent === "violet" ? "border-violet-500 bg-violet-50" : activity.accent === "amber" ? "border-amber-500 bg-amber-50" : "border-cyan-500 bg-cyan-50";
+              const labelClasses = activity.accent === "violet" ? "text-violet-700" : activity.accent === "amber" ? "text-amber-700" : "text-cyan-700";
+              return <button key={activity.id} type="button" onClick={() => setActivityDeck(activity.id)} className={`rounded-2xl border-2 p-5 text-left transition ${activityDeck === activity.id ? `${activeClasses} shadow-sm` : "border-gray-200 bg-white hover:border-gray-400"}`}>
+                <p className={`text-xs font-bold uppercase tracking-wider ${labelClasses}`}>Activity deck {index + 1}</p>
+                <h3 className="mt-1 font-bold text-slate-950">{activity.title}</h3>
+                <p className="mt-2 text-sm text-slate-600">{activity.description}</p>
+              </button>;
+            })}
+          </div>
+
+          {activityDeck === "rational" ? <>
+          <div className="rounded-2xl border border-cyan-200 bg-cyan-50 p-5">
+            <h3 className="font-semibold text-cyan-950">Rational Numbers discovery slides</h3>
+            <p className="mt-1 text-sm text-cyan-800">Choose a slide:</p>
+            <div className="mt-3 flex flex-wrap gap-2 text-xs font-semibold text-cyan-900">
+              {getConceptActivities(String(localConcept.title || "")).find((activity) => activity.id === "rational")?.slides?.map((activity) => (
+                <button
+                  type="button"
+                  key={activity.label}
+                  onClick={() => {
+                    setSelectedActivity((current) => ({
+                      ...activity,
+                      revision: current.revision + 1,
+                    }));
+                    window.setTimeout(() => activitySlideRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 0);
+                  }}
+                  className={`rounded-full border px-3 py-1.5 transition ${selectedActivity.label === activity.label ? "border-cyan-600 bg-cyan-600 text-white shadow-sm" : "border-cyan-200 bg-white hover:border-cyan-400 hover:bg-cyan-100"}`}
+                >
+                  {activity.label}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div ref={activitySlideRef} className="scroll-mt-4">
+            <RationalNumbersDiscoveryGame
+              key={`${selectedActivity.step}-${selectedActivity.revision}`}
+              initialStep={selectedActivity.step}
+            />
+          </div>
+          </> : activityDeck === "repeating" ? <RepeatingDecimalsGame /> : <EquivalentRationalNumbersGame />}
+        </div>
+      ) : (
+        <div className="rounded-2xl border border-dashed border-gray-300 bg-gray-50 p-10 text-center">
+          <h3 className="font-semibold text-gray-800">No activities created for this concept</h3>
+          <p className="mt-2 text-sm text-gray-500">Activities added to this concept will be listed here.</p>
         </div>
       )}
     </div>

@@ -59,10 +59,26 @@ export async function buildConceptGPTPrompt({
     source_mode: sourceMode,
   };
 
+  const courseName = hierarchy.course?.name || "the selected course";
+  const levelName = hierarchy.level?.name || "the selected level";
+  const subjectName = hierarchy.subject?.name || hierarchy.paper?.name || "the selected subject";
+  const curriculumContext = [
+    `Course/Curriculum: ${courseName}`,
+    `Level/Grade: ${levelName}`,
+    hierarchy.group?.name ? `Group/Stream: ${hierarchy.group.name}` : null,
+    hierarchy.paper?.name ? `Paper/Subject Area: ${hierarchy.paper.name}` : null,
+    hierarchy.subject?.name ? `Subject: ${hierarchy.subject.name}` : null,
+    hierarchy.chapter?.name ? `Chapter: ${hierarchy.chapter.name}` : null,
+  ].filter(Boolean).join("\n");
+
   // ✅ Hybrid: JSON + Instructions
   const prompt = `
-You are an expert CA faculty AI. Generate exam-oriented content
-following ICAI style, formatting, and depth.
+You are an expert educator and assessment designer for the curriculum below.
+Generate content appropriate to its syllabus, learner age, terminology, notation,
+difficulty, and examination style. Do not assume CA or ICAI context unless the
+course name explicitly indicates it.
+
+${curriculumContext}
 
 Below is the complete structured context in JSON format.
 Use this STRICTLY to understand the educational context.
@@ -73,7 +89,10 @@ Now, using the above context, generate **${count}** item(s) of type "${generateA
 
 GENERAL RULES FOR ALL CONTENT:
 - Always stay strictly within the given concept and hierarchy.
-- Use simple, clear language but ICAI-level rigor.
+- Match language, rigor, notation, units, and examples to ${courseName}, ${levelName}, and ${subjectName}.
+- For school courses, use age-appropriate teaching and the applicable board style.
+- For professional courses, use the relevant institute's professional and examination conventions.
+- Never introduce another course, board, institute, subject, or grade that is absent from the supplied hierarchy.
 - Use full concept summary (don't contradict it).
 - Respect the difficulty level: ${difficultyLabel}.
 - Output MUST be **valid JSON** with a top-level "items" array.
@@ -90,14 +109,14 @@ Each item must follow the rules for its type:
 {
   "content_type": "example",
   "question": "Short description of example or scenario.",
-  "full_solution": "### Explanation\\n... ICAI-style explanation in Markdown ..."
+  "full_solution": "### Explanation\\n... curriculum-appropriate explanation in Markdown ..."
 }
 
 2) For "numerical":
 {
   "content_type": "numerical",
   "question": "A fully specified numerical problem.",
-  "final_answer": "₹ 12,500",
+  "final_answer": "Use the unit appropriate to the generated problem",
   "solution_steps": [
     "Step 1 — ...",
     "Step 2 — ...",
@@ -109,12 +128,12 @@ Each item must follow the rules for its type:
 3) For "mcq":
 {
   "content_type": "mcq",
-  "question": "What is FIFO?",
+  "question": "A curriculum-appropriate question about the selected concept",
   "options": [
-    "A. Oldest stock issued first",
-    "B. Newest stock issued first",
-    "C. Weighted average",
-    "D. LIFO"
+    "A. Option one",
+    "B. Option two",
+    "C. Option three",
+    "D. Option four"
   ],
   "correct_answer": "A",
   "full_solution": "### Explanation\\n... Markdown explanation of why A is correct ..."
@@ -123,8 +142,8 @@ Each item must follow the rules for its type:
 4) For "theory":
 {
   "content_type": "theory",
-  "question": "Explain FIFO method of inventory valuation.",
-  "full_solution": "### Answer\\nICAI-style explanatory answer in Markdown..."
+  "question": "A theory question appropriate to the selected concept and curriculum.",
+  "full_solution": "### Answer\\nCurriculum-appropriate explanatory answer in Markdown..."
 }
 
 5) For "note":

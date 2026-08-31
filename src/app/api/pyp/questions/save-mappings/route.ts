@@ -8,7 +8,15 @@ const supabase = createClient(
   process.env.SUPABASE_SERVICE_ROLE_KEY!
 );
 
-type Mapping = { topic?: string | null; subtopic?: string | null; concept?: string | null; topic_id?: string | null; subtopic_id?: string | null; concept_id?: string | null };
+type Mapping = {
+  topic?: string | null;
+  subtopic?: string | null;
+  concept?: string | null;
+  topic_id?: string | null;
+  subtopic_id?: string | null;
+  concept_id?: string | null;
+  practice_question?: string | null;
+};
 
 type ReqBody = {
   question_id: string;
@@ -30,7 +38,7 @@ export async function POST(req: Request) {
     // Resolve curriculum mapping
     const { data: pypMeta, error: pErr } = await supabase
       .from("pyp_papers")
-      .select("paper_id, subject_id")
+      .select("paper_id, subject_id, attempt_label")
       .eq("id", paper_id)
       .maybeSingle();
 
@@ -39,7 +47,12 @@ export async function POST(req: Request) {
     const curriculumPaperId = pypMeta.paper_id || null;
     const curriculumSubjectId = pypMeta.subject_id || null;
 
-    const results: { saved: any[]; skipped: any[] } = { saved: [], skipped: [] };
+    const results: { saved: any[]; skipped: any[]; practice_saved: any[]; practice_skipped: any[] } = {
+      saved: [],
+      skipped: [],
+      practice_saved: [],
+      practice_skipped: [],
+    };
 
     for (const chapterStr of Object.keys(mappings)) {
       const entries = mappings[chapterStr] || [];
@@ -74,6 +87,7 @@ export async function POST(req: Request) {
     const topic_id = map.topic_id ?? null;
     const subtopic_id = map.subtopic_id ?? null;
     const concept_id = map.concept_id ?? (map.node_id ?? null);
+        let resolvedConceptId = concept_id;
 
         if (!concept && !concept_id) {
           results.skipped.push({ chapter: chapterStr, mapping: map, reason: "concept not provided" });
@@ -92,12 +106,20 @@ export async function POST(req: Request) {
             continue;
           }
           concept = nodeRow.title;
+          resolvedConceptId = nodeRow.id;
         }
 
         const found = nodeTitles.includes(String(concept).trim().toLowerCase());
         if (!found) {
           results.skipped.push({ chapter: chapterStr, mapping: map, reason: "concept not found in chapter_tree" });
           continue;
+        }
+
+        if (!resolvedConceptId) {
+          const titleMatches = (treeRows || []).filter(
+            (row: any) => String(row.title || "").trim().toLowerCase() === String(concept).trim().toLowerCase()
+          );
+          if (titleMatches.length === 1) resolvedConceptId = titleMatches[0].id;
         }
 
 
@@ -115,7 +137,7 @@ export async function POST(req: Request) {
             concept_name: concept,
             topic_id: topic_id ?? null,
             subtopic_id: subtopic_id ?? null,
-            concept_id: concept_id ?? null,
+            concept_id: resolvedConceptId ?? null,
             unmatched: false,
             source,
             exam_session,
@@ -129,6 +151,66 @@ export async function POST(req: Request) {
         }
 
         results.saved.push(saved);
+
+        const practiceQuestion = String(map.practice_question || "").trim();
+        if (practiceQuestion) {
+          if (!resolvedConceptId) {
+            results.practice_skipped.push({
+              chapter: chapterStr,
+              concept,
+              reason: "concept node is ambiguous or unresolved",
+            });
+          } else {
+            const metadata = { source: "pyp-map", source_question_id: question_id };
+            const existingPractice = await supabase
+              .from("pyp_generated_questions")
+              .select("id")
+              .eq("node_id", resolvedConceptId)
+              .contains("metadata", metadata)
+              .limit(1)
+              .maybeSingle();
+
+            if (existingPractice.error) {
+              results.practice_skipped.push({
+                chapter: chapterStr,
+                concept,
+                reason: existingPractice.error.message,
+              });
+            } else if (existingPractice.data) {
+              results.practice_skipped.push({
+                chapter: chapterStr,
+                concept,
+                reason: "practice question already saved for this source question",
+              });
+            } else {
+              const practiceInsert = await supabase
+                .from("pyp_generated_questions")
+                .insert({
+                  node_id: resolvedConceptId,
+                  node_name: concept,
+                  question_text: practiceQuestion,
+                  type: "practice",
+                  attempt_label: pypMeta.attempt_label || exam_session,
+                  paper_id: curriculumPaperId,
+                  subject_id: curriculumSubjectId,
+                  generated_by: "ai",
+                  metadata,
+                })
+                .select("id, node_id, node_name")
+                .single();
+
+              if (practiceInsert.error) {
+                results.practice_skipped.push({
+                  chapter: chapterStr,
+                  concept,
+                  reason: practiceInsert.error.message,
+                });
+              } else {
+                results.practice_saved.push(practiceInsert.data);
+              }
+            }
+          }
+        }
       }
     }
 

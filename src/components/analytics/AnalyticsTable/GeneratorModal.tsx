@@ -20,7 +20,8 @@ export interface GeneratorModalProps {
   onRunGenerationAction: () => Promise<void>;
   onRunGenerationWithNodeIdAction: (nodeId: string) => Promise<void>;
   onStoreGeneratedQuestionsAction: () => void;
-  onOpenChapterTreeForChapterAction: (chapterName: string) => Promise<void>;
+  // This action expects a chapter_id string; it is called from the chapters list in the modal.
+  onOpenChapterTreeForChapterAction: (chapterId: string) => Promise<void>;
 }
 
 export function GeneratorModal({
@@ -36,8 +37,6 @@ export function GeneratorModal({
   onStoreGeneratedQuestionsAction,
   onOpenChapterTreeForChapterAction,
 }: GeneratorModalProps) {
-  if (!openGenerator) return null;
-
   const handleSet = (updater: (prev: any) => any) => {
     onChangeAction((prev: any) => (prev ? updater(prev) : prev));
   };
@@ -45,8 +44,60 @@ export function GeneratorModal({
   const handleOpenChapterTreeForError = async () => {
     const chapterName = openGenerator.chapter?.chapter_name;
     if (!chapterName) return;
-    await onOpenChapterTreeForChapterAction(chapterName);
+    // Only open the chapter tree modal and set the requested chapter name;
+    // do not attempt a chapter_tree fetch here because we don't have a chapter_id yet.
+    handleSet((prev: any) => ({
+      ...prev,
+      showChapterTreeModal: true,
+      requestedChapterName: chapterName,
+    }));
   };
+
+  // Local state for listing chapters by paper/subject
+  const [chaptersList, setChaptersList] = React.useState<any[] | null>(null);
+  const [chaptersLoading, setChaptersLoading] = React.useState(false);
+  const [chaptersError, setChaptersError] = React.useState<string | null>(null);
+  const [loadingChapterId, setLoadingChapterId] = React.useState<string | null>(null);
+
+  const handleListChapters = async () => {
+    setChaptersError(null);
+    setChaptersList(null);
+    const paperId = openGenerator.requestedPaperId || null;
+    const subjectId = openGenerator.requestedSubjectId || null;
+    if (!paperId && !subjectId) {
+      setChaptersError('No paperId or subjectId available to list chapters.');
+      return;
+    }
+    setChaptersLoading(true);
+    try {
+      const res = await fetch('/api/chapters/list', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ paperId, subjectId }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json?.success) {
+        setChaptersError(json?.error || 'Failed to load chapters');
+      } else {
+        setChaptersList(json.chapters || []);
+      }
+    } catch (e: any) {
+      setChaptersError(e?.message || 'Network error');
+    } finally {
+      setChaptersLoading(false);
+    }
+  };
+
+  // Auto-list chapters when the chapter-tree modal opens and we have a paper/subject id
+  React.useEffect(() => {
+    if (!openGenerator) return;
+    if (openGenerator.showChapterTreeModal && (openGenerator.requestedPaperId || openGenerator.requestedSubjectId) && chaptersList === null && !chaptersLoading) {
+      handleListChapters();
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [openGenerator?.showChapterTreeModal, openGenerator?.requestedPaperId, openGenerator?.requestedSubjectId]);
+
+  if (!openGenerator) return null;
 
   return (
     <>
@@ -124,18 +175,89 @@ export function GeneratorModal({
               <div className="text-sm font-semibold mb-2">
                 Select a node from the chapter tree
               </div>
-              <ChapterTreeSelector
-                chapterTree={
-                  selectedChapterTreeNodes.length > 0
-                    ? selectedChapterTreeNodes
-                    : chapterTree
-                }
-                selectedNodeId={openGenerator.selectedNodeId}
-                onSelect={(node: any) => {
-                  console.log('[GeneratorModal] ChapterTreeSelector onSelect', { nodeId: node.id, title: node.title });
-                  handleSet((prev: any) => ({ ...prev, selectedNodeId: node.id }));
-                }}
-              />
+              {/* If we fetched a chapters list (flat from chapters table), show it first,
+                 but once a specific chapter tree is loaded (selectedChapterTreeNodes),
+                 always prefer showing that tree. */}
+              {chaptersLoading && <div className="text-[12px] text-gray-600 mb-2">Loading chapters…</div>}
+              {chaptersError && <div className="text-[12px] text-red-600 mb-2">{chaptersError}</div>}
+              {openGenerator.chapterTreeLoadError && (
+                <div className="text-[12px] text-red-600 mb-2 rounded border border-red-200 bg-red-50 p-2">
+                  {openGenerator.chapterTreeLoadError}
+                </div>
+              )}
+              {openGenerator.error && (
+                <div className="text-[12px] text-red-600 mb-2 rounded border border-red-200 bg-red-50 p-2">
+                  {openGenerator.error}
+                </div>
+              )}
+
+              {selectedChapterTreeNodes.length > 0 ? (
+                <ChapterTreeSelector
+                  chapterTree={selectedChapterTreeNodes}
+                  selectedNodeId={openGenerator.selectedNodeId}
+                  onSelect={(node: any) => {
+                    console.log('[GeneratorModal] ChapterTreeSelector onSelect', { nodeId: node.id, title: node.title });
+                    handleSet((prev: any) => ({ ...prev, selectedNodeId: node.id }));
+                  }}
+                />
+              ) : Array.isArray(chaptersList) && chaptersList.length > 0 ? (
+                <div className="mb-3">
+                  <div className="text-[12px] font-semibold mb-1">
+                    Select the database chapter that corresponds to the analytics chapter:
+                  </div>
+                  <div className="space-y-1 text-[12px]">
+                    {chaptersList.map((c: any) => (
+                      <div
+                        key={c.id || c.chapter_id || c.chapter_number || c.chapter_name}
+                        className="flex items-center justify-between"
+                      >
+                        <button
+                          type="button"
+                          className="text-left text-[12px] text-blue-700 hover:underline disabled:opacity-50"
+                          disabled={loadingChapterId !== null}
+                          onClick={async () => {
+                            const chapterId = c.id || c.chapter_id || null;
+                            const chapterName = c.chapter_name || c.chapter_name;
+                            // Update requested chapter name for display
+                            handleSet((prev: any) => ({
+                              ...prev,
+                              requestedChapterName: chapterName,
+                              chapterTreeLoadError: null,
+                            }));
+                            // Ask parent (AnalyticsTable) to open this chapter's tree
+                            if (chapterId) {
+                              const id = chapterId.toString();
+                              setLoadingChapterId(id);
+                              setSelectedChapterTreeNodesAction([]);
+                              try {
+                                await onOpenChapterTreeForChapterAction(id);
+                              } finally {
+                                setLoadingChapterId(null);
+                              }
+                            }
+                          }}
+                        >
+                          {c.chapter_number ? `${c.chapter_number}. ` : null}
+                          {c.chapter_name || c.chapter_name}
+                          {loadingChapterId === String(c.id || c.chapter_id) ? " — loading tree…" : null}
+                        </button>
+                        <div className="text-[11px] text-gray-500">
+                          {c.id || c.chapter_id || ''}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              ) : (
+                <ChapterTreeSelector
+                  chapterTree={chapterTree}
+                  selectedNodeId={openGenerator.selectedNodeId}
+                  onSelect={(node: any) => {
+                    console.log('[GeneratorModal] ChapterTreeSelector onSelect', { nodeId: node.id, title: node.title });
+                    handleSet((prev: any) => ({ ...prev, selectedNodeId: node.id }));
+                  }}
+                />
+              )}
               <div className="mt-3 flex flex-wrap gap-2 text-xs">
                 <button
                   type="button"
@@ -145,6 +267,13 @@ export function GeneratorModal({
                     const id = openGenerator.selectedNodeId;
                     if (id) {
                       await onRunGenerationWithNodeIdAction(id);
+                      // After mapping and re-running generation with the chosen node,
+                      // automatically close the chapter tree modal so the user can
+                      // continue in the main generator with the mapped node.
+                      handleSet((prev: any) => ({
+                        ...prev,
+                        showChapterTreeModal: false,
+                      }));
                     }
                   }}
                 >

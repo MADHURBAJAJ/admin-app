@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { supabase } from "@/lib/supabaseClient";
 import OpenAI from "openai";
+import { getHierarchyByChapter } from "@/lib/getHierarchy";
 
 const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
 
@@ -28,7 +29,7 @@ async function getHierarchy(conceptId: string) {
 export async function POST(req: Request) {
   try {
     const body = await req.json();
-    const { conceptId } = body;
+    const { conceptId, chapterId } = body;
 
     // Load concept
     const { data: concept } = await supabase
@@ -43,14 +44,34 @@ export async function POST(req: Request) {
 
     // Load hierarchy
     const hierarchy = await getHierarchy(conceptId);
+    const academicHierarchy = chapterId
+      ? await getHierarchyByChapter(chapterId)
+      : null;
 
     const hierarchyText = hierarchy
       .map((n) => `${n.node_type.toUpperCase()}: ${n.title}`)
       .join("\n");
 
     // Build prompt
+    const courseName = academicHierarchy?.course?.name || "the selected course";
+    const levelName = academicHierarchy?.level?.name || "the selected level";
+    const subjectName = academicHierarchy?.subject?.name || academicHierarchy?.paper?.name || "the selected subject";
+    const academicContext = [
+      `Course/Curriculum: ${courseName}`,
+      `Level/Grade: ${levelName}`,
+      academicHierarchy?.group?.name ? `Group/Stream: ${academicHierarchy.group.name}` : null,
+      academicHierarchy?.paper?.name ? `Paper/Subject Area: ${academicHierarchy.paper.name}` : null,
+      academicHierarchy?.subject?.name ? `Subject: ${academicHierarchy.subject.name}` : null,
+      academicHierarchy?.chapter?.name ? `Chapter: ${academicHierarchy.chapter.name}` : null,
+    ].filter(Boolean).join("\n");
+
     const prompt = `
-You are an expert CA teacher. Create a clean ICAI-style explanation.
+You are an expert teacher for the curriculum below. Create a clear, accurate explanation
+appropriate to its learner age, syllabus, terminology, notation, and assessment style.
+Do not assume CA or ICAI context unless the course explicitly indicates it.
+
+Academic Context:
+${academicContext}
 
 Concept Hierarchy:
 ${hierarchyText}
@@ -65,9 +86,12 @@ Write a detailed explanation that covers:
 - definition
 - examples
 - intuitive understanding
-- application in CA context
-- exam relevance
+- application in the selected curriculum and subject context
+- relevance to the selected grade/level and its assessments
 - connect with Topic/Subtopic context
+
+Use examples and units appropriate to ${courseName}, ${levelName}, and ${subjectName}.
+Never mention a different course, board, institute, subject, or grade.
 
 Output ONLY the explanation text.
 `;
@@ -76,7 +100,7 @@ Output ONLY the explanation text.
     const completion = await openai.chat.completions.create({
       model: "gpt-4o-mini",
       messages: [
-        { role: "system", content: "You are an expert CA faculty." },
+        { role: "system", content: `You are an expert educator for ${courseName} at ${levelName}.` },
         { role: "user", content: prompt },
       ],
       temperature: 0.4,

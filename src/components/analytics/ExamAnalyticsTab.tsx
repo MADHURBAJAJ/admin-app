@@ -3,7 +3,8 @@
 import React, { useEffect, useState } from "react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
-import AnalyticsTable, { AnalyticsJson } from "./AnalyticsTable";
+import AnalyticsTable from "./AnalyticsTable";
+import type { AnalyticsJson } from "./examAnalyticsTypes";
 import HeatmapPanel from "./HeatmapPanel";
 import { Mapping, PypAnalyticsMatcher } from "./PypAnalyticsMatcher";
 import { HierarchySelector, SimpleItem as HierarchyItem } from "@/components/common/HierarchySelector";
@@ -27,6 +28,8 @@ type RawRow = {
   attempt?: string;
   question_no?: string | number;
   question_text?: string;
+  full_question_text?: string;
+  prompt?: string;
   marks?: number | string | null;
 };
 
@@ -74,7 +77,7 @@ function normalizeRaw(rows: RawRow[]): AnalyticsJson[] {
     concept.questions.push({
       attempt: row.attempt || "",
       question_no: String(row.question_no ?? concept.questions.length + 1),
-      question_text: row.question_text || "",
+      question_text: row.question_text || row.full_question_text || row.prompt || "",
       marks: marksVal,
     });
   });
@@ -176,6 +179,7 @@ export default function ExamAnalyticsTab() {
 
   // Handlers to load hierarchy options, mirroring /api/pypHierarchy usage in PypPage
   const handleCourseChange = async (cid: string) => {
+    // Reset hierarchy below course, identical to PypPage logic
     setSelectedCourseId(cid);
     setSelectedLevelId("");
     setSelectedGroupId("");
@@ -211,9 +215,10 @@ export default function ExamAnalyticsTab() {
     const g = (json.groups || []) as HierarchyItem[];
     setGroups(g);
 
-    // If level has no groups but returns papers directly, surface them (same as PypPage)
+    // If the level has no groups but backend already returns papers, populate papers
     if ((!g || g.length === 0) && Array.isArray(json.papers) && json.papers.length > 0) {
       setPapers((json.papers || []) as HierarchyItem[]);
+      // Do NOT auto-select a paper here; user must choose Paper or Subject explicitly.
     }
   };
 
@@ -364,4 +369,3 @@ export default function ExamAnalyticsTab() {
     </div>
   );
 }
-

@@ -44,10 +44,72 @@ export default function AnalyticsTable({
   paperId: string | null;
 }) {
   const router = useRouter();
-  const panelRef = React.useRef<HTMLDivElement | null>(null);
   
   console.log('[AnalyticsTable] analyticsData prop:', analyticsData);
   const [openQuestion, setOpenQuestion] = useState<null | { question: any; concept: any; topic: any; chapter: any }>(null);
+
+  async function openAnalyticsQuestion(payload: { question: any; concept: any; topic: any; chapter: any }) {
+    const existingText = String(
+      payload.question?.question_text ||
+      payload.question?.full_question_text ||
+      payload.question?.prompt ||
+      ""
+    ).trim();
+    if (existingText) {
+      setOpenQuestion(payload);
+      return;
+    }
+
+    setOpenQuestion({
+      ...payload,
+      question: { ...payload.question, question_text: "Loading full question…" },
+    });
+
+    try {
+      const response = await fetch('/api/analytics/generate-concept-practice/inspect', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          paperId: paperId || null,
+          subjectId: subjectId || null,
+          attempt: payload.question?.attempt,
+        }),
+      });
+      const result = await response.json();
+      const normalizeQuestionNumber = (value: unknown) =>
+        String(value ?? "")
+          .toLocaleLowerCase()
+          .replace(/^question\s*/, "")
+          .replace(/^q\s*/, "")
+          .replace(/[\s._:-]+/g, "")
+          .replace(/[()]/g, "");
+      const target = normalizeQuestionNumber(payload.question?.question_no);
+      const match = Array.isArray(result?.questions)
+        ? result.questions.find(
+            (question: any) => normalizeQuestionNumber(question.question_number) === target
+          )
+        : null;
+      setOpenQuestion({
+        ...payload,
+        question: {
+          ...payload.question,
+          question_text: match?.question_text ||
+            (response.ok
+              ? "Full question text was not found for this question number and attempt."
+              : result?.error || "Could not load the full question text."),
+          marks: match?.marks ?? payload.question?.marks,
+        },
+      });
+    } catch (error) {
+      setOpenQuestion({
+        ...payload,
+        question: {
+          ...payload.question,
+          question_text: error instanceof Error ? error.message : "Could not load the full question text.",
+        },
+      });
+    }
+  }
   const [expandedChapter, setExpandedChapter] = useState<{ [key: number]: boolean }>({});
   // expandedTopic is now per-chapter: { [chapterIdx]: { [topicNo]: boolean } }
   // Track expanded topics per chapter using string keys derived from topic_no/topic_name
@@ -62,8 +124,9 @@ export default function AnalyticsTable({
         title: string;
         nodeId: string | null;
         conceptNodeIds?: string[];
-      }
+    }
   >(null);
+  const panelRef = React.useRef<HTMLDivElement | null>(null);
   const [openGenerator, setOpenGenerator] = useState<null | {
     title: string;
     chapter: AnalyticsJson | any;
@@ -90,6 +153,11 @@ export default function AnalyticsTable({
     selectedNodeId?: string;
     // Chapter tree modal state
     showChapterTreeModal?: boolean;
+    requestedPaperId?: string | null;
+    requestedSubjectId?: string | null;
+    requestedChapterName?: string | null;
+    selectedChapterId?: string;
+    chapterTreeLoadError?: string | null;
     // Store-to-DB selection state
     storeSelection?: boolean[];
     storeLoading?: boolean;
@@ -122,41 +190,6 @@ export default function AnalyticsTable({
       collect(topic?.concepts || []);
     });
     setOpenAttempt({ attempt, scope: 'chapter', chapter, items, totalMarks });
-  }
-
-  // Fetch chapter_tree rows for a specific analytics chapter (by matching chapter_name) and open the chapter-tree modal
-  async function openChapterTreeForAnalyticsChapter(chapterName: string) {
-    const normName = normalizeChapterName(chapterName || "");
-    const match = Array.isArray(analyticsData)
-      ? analyticsData.find((c: any) => normalizeChapterName(c.chapter_name) === normName)
-      : null;
-    console.log('[AnalyticsTable][openChapterTreeForAnalyticsChapter] match:', match?.id || match?.chapter_id || null);
-    if (match && (match.id || match.chapter_id)) {
-      const chapterId = match.chapter_id || match.id;
-      try {
-        const { data, error } = await supabase
-          .from('chapter_tree')
-          .select('*')
-          .eq('chapter_id', chapterId);
-        const rows = (data || []) as any[];
-        console.log('[AnalyticsTable][openChapterTreeForAnalyticsChapter] fetched rows count', rows.length);
-        console.log('[AnalyticsTable][openChapterTreeForAnalyticsChapter] sample rows', rows.slice(0,5));
-        if (!error && Array.isArray(rows) && rows.length > 0) {
-          const tree = buildChapterTreeFromRows(rows);
-          console.log('[AnalyticsTable][openChapterTreeForAnalyticsChapter] built tree roots', tree.length);
-          setSelectedChapterTreeNodes(tree);
-        } else {
-          setSelectedChapterTreeNodes([]);
-        }
-      } catch (e) {
-        console.warn('[AnalyticsTable][openChapterTreeForAnalyticsChapter] error', e);
-        setSelectedChapterTreeNodes([]);
-      }
-    } else {
-      console.warn('[AnalyticsTable][openChapterTreeForAnalyticsChapter] no matching analytics chapter found');
-      setSelectedChapterTreeNodes([]);
-    }
-    setOpenGenerator(prev => prev ? { ...prev, loading: false, error: 'Could not resolve node in chapter tree. Please pick the correct node from the chapter tree.', showChapterTreeModal: true } : prev);
   }
 
   function openAttemptViewerForTopic(chapter: AnalyticsJson, topic: AnalyticsJson['topics'][number], attempt: string) {
@@ -329,6 +362,9 @@ export default function AnalyticsTable({
   }
 
   function openGenerateModal(chapter: any, topic: any, concept: any) {
+    // A previously opened chapter tree must never be reused for a new
+    // generation request; the mapper will load the requested chapter's tree.
+    setSelectedChapterTreeNodes([]);
     // Accepts partials for chapter/topic/concept
     let attempts: string[] = [];
     let defaultAttempt: string | null = null;
@@ -359,46 +395,20 @@ export default function AnalyticsTable({
       resolvedAttemptLabel: null,
       availableQuestions: [],
       selectedNumbers: [],
+      // Provide the current analytics scope so the modal can list chapters for this paper/subject
+      // Use exactly the selected paper/subject from the hierarchy; avoid extra fallbacks so we never list all chapters.
+      requestedPaperId: paperId || null,
+      requestedSubjectId: subjectId || null,
     });
     if (defaultAttempt && concept && concept.concept_name) inspectAttempt(defaultAttempt, chapter, topic, concept);
   }
 
-  async function inspectAttempt(attempt: string, chapter: AnalyticsJson, topic: AnalyticsJson['topics'][number], concept: any) {
-    if (!subjectId && !paperId) {
-      setOpenGenerator(prev => prev ? { ...prev, error: 'Select a Subject or Paper to inspect attempt.' } : null);
-      return;
-    }
-    setOpenGenerator(prev => prev ? { ...prev, inspectLoading: true, error: null } : null);
-    try {
-      const res = await fetch('/api/analytics/generate-concept-practice/resolve', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ subjectId, paperId, attempt })
-      });
-      const json = await res.json();
-      if (!res.ok || !json?.success) {
-        setOpenGenerator(prev => prev ? { ...prev, inspectLoading: false, error: json?.error || 'Failed to load PYP questions for this attempt.', availableQuestions: [], resolvedAttemptLabel: null } : null);
-        return;
-      }
-      const list = Array.isArray(json.questions) ? json.questions : [];
-      const pre = (Array.isArray(concept?.questions) ? concept.questions : [])
-        .filter((q: any) => String(q.attempt).trim().toLowerCase() === String(attempt).trim().toLowerCase())
-        .map((q: any) => String(q.question_no));
-      const presentSet = new Set(list.map((x: any) => String(x.question_number || '')));
-      const preSelected = pre.filter((n: string) => presentSet.has(n));
-      setOpenGenerator(prev => prev ? {
-        ...prev,
-        inspectLoading: false,
-        availableQuestions: list,
-        resolvedAttemptLabel: json.attempt_label || null,
-        selectedNumbers: preSelected,
-      } : null);
-    } catch (e: any) {
-      setOpenGenerator(prev => prev ? { ...prev, inspectLoading: false, error: e?.message || 'Inspect failed.' } : null);
-    }
-  }
+  // NOTE: Legacy inspectAttempt ("/resolve" endpoint) has been superseded by the
+  // newer inspectAttempt below that hits "/inspect" and returns normalized
+  // availableQuestions. Keeping only the newer implementation to avoid TS
+  // duplicate function errors and to have a single source of truth.
 
-  async function runConceptGeneration() {
+  async function runConceptGeneration(chapterIdOverride?: string) {
     if (!openGenerator) return;
     // Prefer subjectId from parent; otherwise fall back to paperId; also consider chapterTree metadata
     const resolvedSubjectId = subjectId || chapterTree?.[0]?.subject_id || null;
@@ -423,6 +433,13 @@ export default function AnalyticsTable({
           .filter((q: any) => String(q.attempt).trim().toLowerCase() === String(selectedAttempt).trim().toLowerCase())
           .map((q: any) => String(q.question_no))
           .filter(Boolean);
+    const exemplar_questions = (Array.isArray(concept?.questions) ? concept.questions : [])
+      .filter((question: any) =>
+        String(question.attempt).trim().toLowerCase() === String(selectedAttempt).trim().toLowerCase() &&
+        question_nos.includes(String(question.question_no))
+      )
+      .map((question: any) => String(question.question_text || "").trim())
+      .filter(Boolean);
     if (question_nos.length === 0) {
       setOpenGenerator(prev => prev ? { ...prev, error: 'No question numbers selected or found for this attempt. Pick some from the list above.' } : prev);
       return;
@@ -435,6 +452,8 @@ export default function AnalyticsTable({
     count,
     question_nos,
     existingSelectedNodeId: openGenerator.selectedNodeId,
+    resolvedSubjectId,
+    resolvedPaperId,
   });
   setOpenGenerator(prev => prev ? { ...prev, loading: true, error: null, generated: [], storeSelection: [], storeError: null, storeSuccess: null } : null);
     try {
@@ -449,8 +468,26 @@ export default function AnalyticsTable({
           concept_name,
           attempt: selectedAttempt,
           question_nos,
+          exemplar_questions,
           count,
           node_id: openGenerator.selectedNodeId || undefined,
+          chapter_id: chapterIdOverride || openGenerator.selectedChapterId || undefined,
+          analytics_chapter: {
+            chapter_name,
+            topics: (Array.isArray(chapter?.topics) ? chapter.topics : []).map((analyticsTopic: any) => ({
+              topic_no: analyticsTopic.topic_no,
+              topic_name: analyticsTopic.topic_name,
+              concepts: (Array.isArray(analyticsTopic.concepts) ? analyticsTopic.concepts : []).map((analyticsConcept: any) => ({
+                concept_name: analyticsConcept.concept_name,
+              })),
+              subtopics: (Array.isArray(analyticsTopic.subtopics) ? analyticsTopic.subtopics : []).map((analyticsSubtopic: any) => ({
+                subtopic_name: analyticsSubtopic.subtopic_name,
+                concepts: (Array.isArray(analyticsSubtopic.concepts) ? analyticsSubtopic.concepts : []).map((analyticsConcept: any) => ({
+                  concept_name: analyticsConcept.concept_name,
+                })),
+              })),
+            })),
+          },
         })
       });
       const json = await res.json();
@@ -462,21 +499,27 @@ export default function AnalyticsTable({
         possibleNodes: Array.isArray(json?.possibleNodes) ? json.possibleNodes.map((n: any) => ({ id: n.id, title: n.title, node_type: n.node_type })) : undefined,
       });
       if (!res.ok || !json?.success) {
-        // If node resolution failed, try to open the chapter-tree for the same chapter so the user can map manually
-        if (json?.error === 'NODE_RESOLUTION_FAILED') {
-          // attempt to fetch DB chapter_tree for this analytics chapter and open modal
-          try {
-            const chapterNameToOpen = chapter_name;
-            await openChapterTreeForAnalyticsChapter(chapterNameToOpen);
-          } catch (e) {
-            // fallback: still open modal but without preloaded DB nodes
-            setOpenGenerator(prev => prev ? ({
-              ...prev,
-              loading: false,
-              error: 'Could not resolve node in chapter tree. Please pick the correct node from the chapter tree.',
-              showChapterTreeModal: true,
-            }) : null);
-          }
+        // If node resolution failed, open chapter tree modal for manual mapping
+        if (json?.error === 'CHAPTER_SELECTION_REQUIRED') {
+          setOpenGenerator(prev => prev ? {
+            ...prev,
+            loading: false,
+            error: null,
+            showChapterTreeModal: true,
+            requestedChapterName: chapter_name,
+            requestedPaperId: resolvedPaperId,
+            requestedSubjectId: resolvedSubjectId,
+          } : null);
+        } else if (json?.error === 'NODE_RESOLUTION_FAILED') {
+          setOpenGenerator(prev => prev ? {
+            ...prev,
+            loading: false,
+            error: 'Node name not matched',
+            showChapterTreeModal: true,
+            requestedChapterName: chapter_name,
+            requestedPaperId: resolvedPaperId,
+            requestedSubjectId: resolvedSubjectId,
+          } : null);
         } else if (json?.possibleNodes && Array.isArray(json.possibleNodes) && json.possibleNodes.length > 0) {
           setOpenGenerator(prev => prev ? { ...prev, loading: false, error: json?.error || 'Generation failed.', possibleNodes: json.possibleNodes, showNodePicker: true } : null);
         } else {
@@ -499,6 +542,7 @@ export default function AnalyticsTable({
           error: null,
           possibleNodes: undefined,
           showNodePicker: false,
+          showChapterTreeModal: false,
           selectedNodeId: resolvedNodeId,
           storeSelection: questions.map(() => true),
           storeError: null,
@@ -558,6 +602,13 @@ export default function AnalyticsTable({
           .filter((q: any) => String(q.attempt).trim().toLowerCase() === String(selectedAttempt).trim().toLowerCase())
           .map((q: any) => String(q.question_no))
           .filter(Boolean);
+    const exemplar_questions = (Array.isArray(concept?.questions) ? concept.questions : [])
+      .filter((question: any) =>
+        String(question.attempt).trim().toLowerCase() === String(selectedAttempt).trim().toLowerCase() &&
+        question_nos.includes(String(question.question_no))
+      )
+      .map((question: any) => String(question.question_text || "").trim())
+      .filter(Boolean);
     if (question_nos.length === 0) {
       setOpenGenerator(prev => prev ? { ...prev, error: 'No question numbers selected or found for this attempt. Pick some from the list above.' } : prev);
       return;
@@ -575,8 +626,10 @@ export default function AnalyticsTable({
           concept_name,
           attempt: selectedAttempt,
           question_nos,
+          exemplar_questions,
           count,
           node_id: nodeId,
+          chapter_id: openGenerator.selectedChapterId || undefined,
         })
       });
       const json = await res.json();
@@ -764,13 +817,29 @@ export default function AnalyticsTable({
 
   // (Legacy practice-set based viewer removed in favour of simple node_name + paper_id API)
 
+  console.log('[AnalyticsTable][render] openGenerator', {
+    hasOpenGenerator: !!openGenerator,
+    showChapterTreeModal: openGenerator?.showChapterTreeModal,
+    requestedPaperId: openGenerator?.requestedPaperId,
+    requestedSubjectId: openGenerator?.requestedSubjectId,
+    requestedChapterName: openGenerator?.requestedChapterName,
+  });
+
+  console.log('[AnalyticsTable][render] chapterTree vs selectedChapterTreeNodes', {
+    chapterTreeCount: Array.isArray(chapterTree) ? chapterTree.length : null,
+    selectedChapterTreeNodesCount: Array.isArray(selectedChapterTreeNodes) ? selectedChapterTreeNodes.length : null,
+    firstSelectedNode: Array.isArray(selectedChapterTreeNodes) && selectedChapterTreeNodes.length
+      ? selectedChapterTreeNodes[0]
+      : null,
+  });
+
   return (
     <div className="space-y-4">
       {/* Attempt Viewer Drawer */}
       <AttemptViewer
         openAttempt={openAttempt}
         onClose={() => setOpenAttempt(null)}
-        onOpenQuestion={(payload) => setOpenQuestion(payload)}
+        onOpenQuestion={(payload) => void openAnalyticsQuestion(payload)}
       />
       {/* Practice Drawer */}
       <PracticeDrawer
@@ -791,58 +860,84 @@ export default function AnalyticsTable({
         openGenerated={openGenerated}
         onClose={() => setOpenGenerated(null)}
       />
-      {/* Generator / Refine Modal */}
-      <GeneratorModal
+  {/* Generator / Refine Modal */}
+  <GeneratorModal
         openGenerator={openGenerator}
         chapterTree={chapterTree}
         selectedChapterTreeNodes={selectedChapterTreeNodes}
         setSelectedChapterTreeNodesAction={setSelectedChapterTreeNodes}
         onCloseAction={() => setOpenGenerator(null)}
-        onChangeAction={setOpenGenerator}
+        onChangeAction={(updater) => {
+          setOpenGenerator(prev => {
+            if (!prev) return prev;
+            const next = updater(prev);
+            console.log('[AnalyticsTable][onChangeAction]', { prev, next });
+            return next ? { ...next } : next;
+          });
+        }}
         onRunGenerationAction={runConceptGeneration}
         onRunGenerationWithNodeIdAction={runConceptGenerationWithNodeId}
         onInspectAttemptAction={inspectAttempt}
         onStoreGeneratedQuestionsAction={storeGeneratedQuestions}
-        onOpenChapterTreeForChapterAction={async (chapterName: string) => {
-          console.log('[AnalyticsTable][OpenChapterTree] clicked');
-          console.log('[AnalyticsTable][OpenChapterTree] chapterName:', chapterName);
-          // Resolve paper/subject context first so we can pull the whole DB tree for that scope
-          const resolvedSubjectId = subjectId || chapterTree?.[0]?.subject_id || null;
-          const resolvedPaperId = paperId || chapterTree?.[0]?.paper_id || null;
-          console.log('[AnalyticsTable][OpenChapterTree] resolvedPaperId/resolvedSubjectId', { resolvedPaperId, resolvedSubjectId });
-
-          if (!resolvedPaperId && !resolvedSubjectId) {
-            console.warn('[AnalyticsTable][OpenChapterTree] no paperId/subjectId available to fetch chapter_tree');
-            setSelectedChapterTreeNodes([]);
-            setOpenGenerator(prev => (prev ? { ...prev, showChapterTreeModal: true } : prev));
-            return;
-          }
+        onOpenChapterTreeForChapterAction={async (chapterId: string) => {
+          // Called from the chapters list in the modal: chapterId is a chapters.id value.
+          console.log('[AnalyticsTable][OpenChapterTree] chapter clicked', { chapterId });
 
           try {
-            let query = supabase.from('chapter_tree').select('*');
-            if (resolvedPaperId) {
-              query = query.eq('paper_id', resolvedPaperId);
-            } else if (resolvedSubjectId) {
-              query = query.eq('subject_id', resolvedSubjectId);
-            }
-            const { data, error } = await query;
-            const rows = (data || []) as any[];
-            console.log('[AnalyticsTable][OpenChapterTree] fetched chapter_tree rows count', rows.length);
-            // Log a sample of rows to help detect schema differences
-            console.log('[AnalyticsTable][OpenChapterTree] sample rows', rows.slice(0, 5));
-            if (!error && Array.isArray(rows) && rows.length > 0) {
-              const tree = buildChapterTreeFromRows(rows);
-              console.log('[AnalyticsTable][OpenChapterTree] built tree roots', tree.length, tree.slice(0, 3));
-              setSelectedChapterTreeNodes(tree);
-            } else {
+            const { data, error } = await supabase
+              .from('chapter_tree')
+              .select('*')
+              .eq('chapter_id', chapterId);
+
+            console.log('[AnalyticsTable][OpenChapterTree] supabase result', {
+              chapterId,
+              error,
+              rowCount: Array.isArray(data) ? data.length : null,
+              sampleRow: Array.isArray(data) && data.length ? data[0] : null,
+            });
+
+            if (error) {
+              console.warn('[AnalyticsTable][OpenChapterTree] error fetching chapter_tree', error);
               setSelectedChapterTreeNodes([]);
+              setOpenGenerator(prev => prev ? {
+                ...prev,
+                chapterTreeLoadError: `Could not load this chapter tree: ${error.message}`,
+              } : prev);
+              } else {
+              const rows = (data || []) as any[];
+              const tree = buildChapterTreeFromRows(rows);
+              console.log('[AnalyticsTable][OpenChapterTree] built tree', {
+                chapterId,
+                nodesCount: Array.isArray(tree) ? tree.length : null,
+                firstNode: Array.isArray(tree) && tree.length ? tree[0] : null,
+              });
+              setSelectedChapterTreeNodes(tree);
+              setOpenGenerator(prev => prev ? {
+                ...prev,
+                selectedChapterId: chapterId,
+                chapterTreeLoadError: rows.length === 0
+                  ? null
+                  : null,
+              } : prev);
+              console.log('[AnalyticsTable][OpenChapterTree] setSelectedChapterTreeNodes called', {
+                chapterId,
+                treeLength: Array.isArray(tree) ? tree.length : null,
+              });
+              if (rows.length === 0) {
+                // The user has manually mapped the analytics chapter to this
+                // database chapter. Generation will create its tree first.
+                await runConceptGeneration(chapterId);
+              }
             }
-            setOpenGenerator(prev => (prev ? { ...prev, showChapterTreeModal: true } : prev));
           } catch (e) {
-            console.warn('[AnalyticsTable][OpenChapterTree] supabase error while fetching chapter_tree', e);
+            console.warn('[AnalyticsTable][OpenChapterTree] exception fetching chapter_tree', e);
             setSelectedChapterTreeNodes([]);
-            setOpenGenerator(prev => (prev ? { ...prev, showChapterTreeModal: true } : prev));
+            setOpenGenerator(prev => prev ? {
+              ...prev,
+              chapterTreeLoadError: e instanceof Error ? e.message : 'Could not load this chapter tree.',
+            } : prev);
           }
+
         }}
       />
       {/* Question Modal/Drawer */}
@@ -868,7 +963,14 @@ export default function AnalyticsTable({
             <button
               type="button"
               className="text-xs px-2 py-1 border rounded bg-white hover:bg-gray-50"
-              onClick={() => setShowChapterTreePanel(v => !v)}
+              onClick={() => {
+                console.log('[AnalyticsTable][toggleChapterTreePanel]', {
+                  previous: showChapterTreePanel,
+                  next: !showChapterTreePanel,
+                  selectedChapterTreeNodesCount: Array.isArray(selectedChapterTreeNodes) ? selectedChapterTreeNodes.length : null,
+                });
+                setShowChapterTreePanel(v => !v);
+              }}
             >
               {showChapterTreePanel ? 'Hide chapter tree' : 'Show chapter tree'}
             </button>
@@ -1032,7 +1134,7 @@ export default function AnalyticsTable({
                                               key={qIdx}
                                               className="bg-blue-200 text-blue-900 rounded px-2 py-0.5 text-xs font-mono hover:bg-blue-300 transition cursor-pointer"
                                               style={{ outline: 'none', border: 'none' }}
-                                              onClick={() => setOpenQuestion({ question: q, concept, topic, chapter })}
+                                              onClick={() => void openAnalyticsQuestion({ question: q, concept, topic, chapter })}
                                             >
                                               {q.question_no}
                                               <span className="ml-1 text-gray-600">{q.attempt}, {typeof q.marks === 'number' && !isNaN(q.marks) ? q.marks : 0}m</span>
@@ -1086,7 +1188,7 @@ export default function AnalyticsTable({
                                         key={qIdx}
                                         className="bg-blue-200 text-blue-900 rounded px-2 py-0.5 text-xs font-mono hover:bg-blue-300 transition cursor-pointer"
                                         style={{ outline: 'none', border: 'none' }}
-                                        onClick={() => setOpenQuestion({ question: q, concept, topic, chapter })}
+                                        onClick={() => void openAnalyticsQuestion({ question: q, concept, topic, chapter })}
                                       >
                                         {q.question_no}
                                         <span className="ml-1 text-gray-600">{q.attempt}, {typeof q.marks === 'number' && !isNaN(q.marks) ? q.marks : 0}m</span>
@@ -1112,4 +1214,3 @@ export default function AnalyticsTable({
     </div>
   );
 }
-

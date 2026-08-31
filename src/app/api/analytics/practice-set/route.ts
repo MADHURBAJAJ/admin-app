@@ -111,6 +111,8 @@ export async function POST(req: Request) {
 
     if (paperId) {
       query = query.eq("paper_id", paperId);
+    } else if (subjectId) {
+      query = query.eq("subject_id", subjectId);
     }
 
     const { data, error } = await query;
